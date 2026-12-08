@@ -35,4 +35,4 @@ RUN pnpm run build
 CMD ["pnpm", "run", "start"]
 
 # 포트 노출
-EXPOSE 3000 
+EXPOSE 3000
