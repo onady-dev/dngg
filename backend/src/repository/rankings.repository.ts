@@ -11,7 +11,7 @@ export class RankingsRepository {
     private readonly logRepository: Repository<Log>,
   ) {}
 
-  // (선수 x 기록항목) 집계. 삭제 게임/삭제 선수는 제외한다.
+  // (선수 x 기록항목) 집계. 삭제 게임은 제외하고 소프트 삭제 선수 기록은 포함한다.
   // seasonId가 없으면 전체(시즌 미지정 경기 포함)를 집계한다.
   async aggregateRankings(
     groupId: number,
@@ -19,9 +19,10 @@ export class RankingsRepository {
   ): Promise<RankingAggRow[]> {
     const query = this.logRepository
       .createQueryBuilder('log')
+      .withDeleted()
       .innerJoin('log.logitem', 'logitem')
       .innerJoin('log.game', 'game')
-      .innerJoin('log.player', 'player') // FK 제거 정책: 삭제 선수 제외
+      .innerJoin('log.player', 'player')
       .select('log.playerId', 'playerId')
       .addSelect('player.name', 'playerName')
       .addSelect('player.backnumber', 'backnumber')

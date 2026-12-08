@@ -16,6 +16,7 @@ import { Team } from "./entities/Team.entity";
 import { TeamPlayer } from "./entities/TeamPlayer.entity";
 import { User } from "./entities/User.entity";
 import { AddSequenceToLog1709123456789 } from "./migrations/1709123456789-AddSequenceToLog";
+import { SoftDeletePlayer1796698800000 } from "./migrations/1796698800000-SoftDeletePlayer";
 
 config();
 
@@ -48,6 +49,6 @@ export const AppDataSource = new DataSource({
         TeamPlayer,
         User,
     ],
-    migrations: [AddSequenceToLog1709123456789],
+    migrations: [AddSequenceToLog1709123456789, SoftDeletePlayer1796698800000],
     subscribers: [],
-}); 
+});

@@ -58,6 +58,7 @@ export class GameRepository extends Repository<Game> {
         id,
       },
       relations: ['inGamePlayers', 'logs', 'inGamePlayers.player'],
+      withDeleted: true,
     });
   }
 

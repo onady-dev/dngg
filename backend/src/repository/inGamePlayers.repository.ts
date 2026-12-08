@@ -26,6 +26,7 @@ export class InGamePlayersRepository extends Repository<InGamePlayer> {
         team,
       },
       relations: ['player'],
+      withDeleted: true,
     });
   }
 
@@ -40,6 +41,7 @@ export class InGamePlayersRepository extends Repository<InGamePlayer> {
         gameId: In(gameIds),
       },
       relations: ['player'],
+      withDeleted: true,
     });
   }
 

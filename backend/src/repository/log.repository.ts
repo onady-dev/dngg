@@ -20,6 +20,7 @@ export class LogRepository extends Repository<Log> {
         gameId,
       },
       relations: ['logitem', 'player', 'game'],
+      withDeleted: true,
     });
   }
 
@@ -30,6 +31,7 @@ export class LogRepository extends Repository<Log> {
         gameId: In(gameIds),
       },
       relations: ['logitem', 'player', 'game'],
+      withDeleted: true,
     });
   }
 
@@ -39,6 +41,7 @@ export class LogRepository extends Repository<Log> {
         groupId,
       },
       relations: ['logitem', 'player'],
+      withDeleted: true,
     });
   }
 
@@ -53,6 +56,7 @@ export class LogRepository extends Repository<Log> {
         game: { status: Not('DELETED') },
       },
       relations: ['logitem', 'player'],
+      withDeleted: true,
     });
   }
 
@@ -66,6 +70,7 @@ export class LogRepository extends Repository<Log> {
         createdAt: Raw((alias) => `CAST(${alias} AS DATE) = :date`, { date }),
       },
       relations: ['logitem', 'game', 'player'],
+      withDeleted: true,
     });
   }
 
@@ -106,6 +111,7 @@ export class LogRepository extends Repository<Log> {
     return this.logRepository.find({
       where,
       relations: ['logitem', 'player', 'game'],
+      withDeleted: true,
     });
   }
 
@@ -138,6 +144,7 @@ export class LogRepository extends Repository<Log> {
         sequence,
       },
       relations: ['logitem', 'player', 'game'],
+      withDeleted: true,
     });
   }
 
@@ -167,6 +174,7 @@ export class LogRepository extends Repository<Log> {
         groupId,
       },
       relations: ['logitem', 'player', 'game'],
+      withDeleted: true,
     });
   }
 

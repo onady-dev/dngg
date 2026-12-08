@@ -5,6 +5,7 @@ import { PlayerService } from './player.service';
 const createService = (player: { id: number; groupId: number } | null) => {
   const playerRepository = {
     findById: jest.fn().mockResolvedValue(player),
+    findActiveById: jest.fn().mockResolvedValue(player),
     updatePlayer: jest.fn().mockResolvedValue(undefined),
     deletePlayer: jest.fn().mockResolvedValue(undefined),
   };

@@ -48,13 +48,14 @@ export class TeamImpactRepository {
     }));
   }
 
-  // 게임별·팀별·항목별 집계 (삭제 선수 로그 제외)
+  // 게임별·팀별·항목별 집계 (소프트 삭제 선수 로그 포함)
   async aggregateTeamByItem(gameIds: number[]): Promise<TeamAggRow[]> {
     if (gameIds.length === 0) return [];
     const rows = await this.logRepository
       .createQueryBuilder('log')
+      .withDeleted()
       .innerJoin('log.logitem', 'logitem')
-      .innerJoin('log.player', 'player') // FK 제거 정책: 삭제 선수 제외
+      .innerJoin('log.player', 'player')
       .innerJoin(
         InGamePlayer,
         'igp',
@@ -105,7 +106,7 @@ export class TeamImpactRepository {
     }));
   }
 
-  // 케미용: 완료 경기의 (본인 제외) 동료 로스터 (삭제 동료 제외)
+  // 케미용: 완료 경기의 (본인 제외) 동료 로스터 (소프트 삭제 동료 포함)
   async findTeammates(
     playerId: number,
     gameIds: number[],
@@ -113,7 +114,8 @@ export class TeamImpactRepository {
     if (gameIds.length === 0) return [];
     const rows = await this.logRepository.manager
       .createQueryBuilder(InGamePlayer, 'igp')
-      .innerJoin('igp.player', 'player') // 삭제 동료 제외 (이름 필요)
+      .withDeleted()
+      .innerJoin('igp.player', 'player')
       .select('igp.gameId', 'gameId')
       .addSelect('igp.team', 'team')
       .addSelect('igp.playerId', 'playerId')

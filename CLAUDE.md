@@ -112,7 +112,7 @@ dngg.one ──DNS(Namecheap)──→ EIP 3.34.242.163 ──→ EC2 t2.micro (
 표준 NestJS 계층 구조지만, 프로젝트 고유의 특이사항이 두 가지 있다:
 
 - **모듈 구조**: `src/modules/<feature>/`에 `*.module.ts`, `*.controller.ts`, `*.service.ts`, `*.request.dto.ts`가 있다. 엔티티는 `src/entities/`에 중앙 집중되어 있고, 커스텀 리포지토리는 `src/repository/`에 있다(서비스에 주입). 도메인: `Group` → `User`/`Player`/`Game`/`Team`; `Game`은 `InGamePlayer` 참가자를 가지며, 득점 이벤트는 `Logitem`(이벤트 유형)을 참조하는 `Log` 행으로 기록된다.
-- **의도적으로 제거된 FK**: `Log.player`와 `InGamePlayer.player`는 `createForeignKeyConstraints: false` + `nullable: true`를 사용해 Player 삭제 시에도 과거 경기/로그 데이터가 보존되도록 한다. 운영 DB에서 FK 제약을 의도적으로 제거한 상태이므로 — 다시 만들지 말 것. 그 결과 `player` relation이 `null`일 수 있다; 서비스(`game.service.ts`, `log.service.ts`)는 null player를 필터링/스킵하며, 이 relation을 다루는 새 코드도 반드시 null-safe여야 한다.
+- **Player 소프트 삭제와 의도적으로 제거된 FK**: Player는 `deletedAt`을 사용하는 소프트 삭제이며 활성 명단에서는 제외하되 과거 경기/로그·랭킹·상세 기록 조회에서는 `withDeleted`로 포함한다. `Log.player`와 `InGamePlayer.player`는 기존 하드 삭제 데이터와 운영 DB 호환을 위해 `createForeignKeyConstraints: false` + `nullable: true`를 유지한다. 운영 DB에서 제거한 FK를 다시 만들지 말고, 과거에 이미 하드 삭제된 선수 때문에 `player` relation이 `null`일 가능성도 계속 null-safe하게 처리할 것.
 - **`synchronize: true`**가 `app.module.ts`에 설정되어 있어 TypeORM이 부팅 시 스키마를 자동 변경한다. 알려진 리스크다 (`src/migrations/`에 마이그레이션 파일이 있으며 장기적으로는 `synchronize: false`로 전환할 계획). 주의: 엔티티 변경은 백엔드 재시작 즉시 실제 DB에 반영된다.
 - 전역 `ValidationPipe`가 `whitelist` + `forbidNonWhitelisted`로 동작한다 — request DTO에 선언되지 않은 프로퍼티는 거부되므로, 새 엔드포인트 필드는 반드시 DTO에 추가해야 한다.
 - 전역 `HttpExceptionFilter`와 Winston 콘솔 로깅 사용 (`LoggerMiddleware`가 모든 라우트를 로깅).

@@ -27,6 +27,13 @@ export class PlayerRepository extends Repository<Player> {
       where: {
         id: id,
       },
+      withDeleted: true,
+    });
+  }
+
+  async findActiveById(id: number): Promise<Player | null> {
+    return this.playerRepository.findOne({
+      where: { id },
     });
   }
   async savePlayer(player: Player): Promise<Player> {
@@ -38,6 +45,6 @@ export class PlayerRepository extends Repository<Player> {
   }
 
   async deletePlayer(id: number) {
-    return this.playerRepository.delete(id);
+    return this.playerRepository.softDelete(id);
   }
 }

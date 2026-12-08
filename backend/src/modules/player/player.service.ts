@@ -57,7 +57,7 @@ export class PlayerService {
 
   // 대상 선수가 요청자의 소속 그룹 소유인지 검증한다.
   private async assertPlayerInGroup(playerId: number, userGroupId: number) {
-    const player = await this.playerRepository.findById(playerId);
+    const player = await this.playerRepository.findActiveById(playerId);
     if (!player) {
       throw new NotFoundException('선수를 찾을 수 없습니다.');
     }

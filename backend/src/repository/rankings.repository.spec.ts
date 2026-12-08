@@ -3,6 +3,7 @@ import { RankingsRepository } from './rankings.repository';
 // 실제 DB 없이 쿼리 빌더 호출만 검증한다 (log.repository.daily.spec.ts 패턴).
 const createRepository = () => {
   const qb: any = {
+    withDeleted: jest.fn(() => qb),
     innerJoin: jest.fn(() => qb),
     select: jest.fn(() => qb),
     addSelect: jest.fn(() => qb),
@@ -48,11 +49,12 @@ describe('RankingsRepository.aggregateRankings', () => {
     expect(seasonCalls).toHaveLength(0);
   });
 
-  test('삭제된 선수를 제외하기 위해 player를 inner join한다', async () => {
+  test('소프트 삭제된 선수 기록도 포함한다', async () => {
     const { repository, qb } = createRepository();
 
     await repository.aggregateRankings(1);
 
+    expect(qb.withDeleted).toHaveBeenCalled();
     expect(qb.innerJoin).toHaveBeenCalledWith('log.player', 'player');
   });
 
