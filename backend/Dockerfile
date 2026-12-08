@@ -1,14 +1,14 @@
 # Node.js 기반 이미지 사용
 FROM node:20
 
-# pnpm 설치
-RUN npm install -g pnpm
+# 빌드 도구 업데이트로 배포가 깨지지 않도록 Node 20 호환 버전으로 고정한다.
+RUN npm install -g pnpm@10.34.9
 
 # 작업 디렉토리 설정
 WORKDIR /app
 
-# package.json과 pnpm-lock.yaml 복사
-COPY package.json pnpm-lock.yaml ./
+# 네이티브 의존성 빌드 허용 목록이 들어 있는 workspace 설정도 함께 복사한다.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 
 # 의존성 설치 (개발 의존성 포함)
 RUN pnpm install --frozen-lockfile
