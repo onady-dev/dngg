@@ -1,6 +1,6 @@
 import { InjectRepository } from '@nestjs/typeorm';
 import { Log } from 'src/entities/Log.entity';
-import { Like, QueryRunner, Repository, Raw, Not } from 'typeorm';
+import { In, QueryRunner, Repository, Raw, Not } from 'typeorm';
 
 export class LogRepository extends Repository<Log> {
   constructor(
@@ -18,6 +18,16 @@ export class LogRepository extends Repository<Log> {
     return this.logRepository.find({
       where: {
         gameId,
+      },
+      relations: ['logitem', 'player', 'game'],
+    });
+  }
+
+  async findLogsByGameIds(gameIds: number[]): Promise<Log[]> {
+    if (gameIds.length === 0) return [];
+    return this.logRepository.find({
+      where: {
+        gameId: In(gameIds),
       },
       relations: ['logitem', 'player', 'game'],
     });
@@ -65,7 +75,10 @@ export class LogRepository extends Repository<Log> {
     const rows: { date: string }[] = await this.logRepository
       .createQueryBuilder('log')
       .innerJoin('log.game', 'game')
-      .select(`DISTINCT TO_CHAR(CAST(log."createdAt" AS DATE), 'YYYY-MM-DD')`, 'date')
+      .select(
+        `DISTINCT TO_CHAR(CAST(log."createdAt" AS DATE), 'YYYY-MM-DD')`,
+        'date',
+      )
       .where('log.groupId = :groupId', { groupId: Number(groupId) })
       .andWhere(`game.status != 'DELETED'`)
       .orderBy('date', 'DESC')
@@ -115,7 +128,10 @@ export class LogRepository extends Repository<Log> {
     });
   }
 
-  async findLogByGameIdAndSequence(gameId: number, sequence: number): Promise<Log | null> {
+  async findLogByGameIdAndSequence(
+    gameId: number,
+    sequence: number,
+  ): Promise<Log | null> {
     return this.logRepository.findOne({
       where: {
         gameId,

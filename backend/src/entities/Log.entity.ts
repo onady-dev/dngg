@@ -1,6 +1,7 @@
 import {
   Column,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -9,6 +10,7 @@ import { Game } from './Game.entity';
 import { Logitem } from './Logitem.entity';
 import { Player } from './Player.entity';
 @Entity()
+@Index(['gameId', 'sequence'])
 export class Log {
   @PrimaryGeneratedColumn()
   id: number;

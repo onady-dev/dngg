@@ -57,18 +57,28 @@ export class GameService {
       games = games.slice(0, limit);
     }
 
-    const gameInfo = games.map(async (game: Game) => {
-      const homePlayers = await this.inGamePlayersRepository.findPlayers(
-        groupId,
-        game.id,
-        'home',
-      );
-      const awayPlayers = await this.inGamePlayersRepository.findPlayers(
-        groupId,
-        game.id,
-        'away',
-      );
-      const logs = await this.logRepository.findLogsByGameId(game.id);
+    const gameIds = games.map((game) => game.id);
+    const [players, logs] = await Promise.all([
+      this.inGamePlayersRepository.findPlayersByGameIds(groupId, gameIds),
+      this.logRepository.findLogsByGameIds(gameIds),
+    ]);
+
+    const playersByGame = new Map<number, InGamePlayer[]>();
+    for (const player of players) {
+      const entries = playersByGame.get(player.gameId) ?? [];
+      entries.push(player);
+      playersByGame.set(player.gameId, entries);
+    }
+
+    const logsByGame = new Map<number, Log[]>();
+    for (const log of logs) {
+      const entries = logsByGame.get(log.gameId) ?? [];
+      entries.push(log);
+      logsByGame.set(log.gameId, entries);
+    }
+
+    const gameInfo = games.map((game: Game) => {
+      const gamePlayers = playersByGame.get(game.id) ?? [];
       return {
         id: game.id,
         date: game.date,
@@ -76,34 +86,37 @@ export class GameService {
         seasonId: game.seasonId ?? null,
         homeTeamName: game.homeTeamName,
         awayTeamName: game.awayTeamName,
-        homePlayers: homePlayers?.flatMap((player) =>
-          player.player
-            ? [
-                {
-                  id: player.playerId,
-                  name: player.player.name,
-                  team: player.team,
-                },
-              ]
-            : [],
-        ),
-        awayPlayers: awayPlayers?.flatMap((player) =>
-          player.player
-            ? [
-                {
-                  id: player.playerId,
-                  name: player.player.name,
-                  team: player.team,
-                },
-              ]
-            : [],
-        ),
-        logs: logs,
+        homePlayers: gamePlayers
+          .filter((player) => player.team === 'home')
+          .flatMap((player) =>
+            player.player
+              ? [
+                  {
+                    id: player.playerId,
+                    name: player.player.name,
+                    team: player.team,
+                  },
+                ]
+              : [],
+          ),
+        awayPlayers: gamePlayers
+          .filter((player) => player.team === 'away')
+          .flatMap((player) =>
+            player.player
+              ? [
+                  {
+                    id: player.playerId,
+                    name: player.player.name,
+                    team: player.team,
+                  },
+                ]
+              : [],
+          ),
+        logs: logsByGame.get(game.id) ?? [],
         status: game.status,
       };
     });
-    const result = await Promise.all(gameInfo);
-    return { games: result, hasMore };
+    return { games: gameInfo, hasMore };
   }
 
   async updateGameStatus(id: number, status: string, userGroupId: number) {

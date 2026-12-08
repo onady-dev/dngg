@@ -15,13 +15,17 @@ const makeGame = (overrides: any = {}) => ({
   ...overrides,
 });
 
-const createService = (opts: { games: any[] }) => {
+const createService = (opts: {
+  games: any[];
+  players?: any[];
+  logs?: any[];
+}) => {
   const findByGroupId = jest.fn().mockResolvedValue(opts.games);
   const gameRepository = { findByGroupId };
-  const findPlayers = jest.fn().mockResolvedValue([]);
-  const inGamePlayersRepository = { findPlayers };
-  const findLogsByGameId = jest.fn().mockResolvedValue([]);
-  const logRepository = { findLogsByGameId };
+  const findPlayersByGameIds = jest.fn().mockResolvedValue(opts.players ?? []);
+  const inGamePlayersRepository = { findPlayersByGameIds };
+  const findLogsByGameIds = jest.fn().mockResolvedValue(opts.logs ?? []);
+  const logRepository = { findLogsByGameIds };
   const dataSource = {};
   const service = new GameService(
     gameRepository as any,
@@ -29,7 +33,12 @@ const createService = (opts: { games: any[] }) => {
     logRepository as any,
     dataSource as any,
   );
-  return { service, findByGroupId, findPlayers, findLogsByGameId };
+  return {
+    service,
+    findByGroupId,
+    findPlayersByGameIds,
+    findLogsByGameIds,
+  };
 };
 
 describe('GameService.getGames 응답 매핑', () => {
@@ -76,6 +85,45 @@ describe('GameService.getGames 응답 매핑', () => {
     const result = await service.getGames(GROUP_ID);
 
     expect(result.games.map((g: any) => g.seasonId)).toEqual([7, null, 9]);
+  });
+
+  test('선수와 로그를 경기별 N회가 아니라 각각 한 번에 배치 조회한다', async () => {
+    const { service, findPlayersByGameIds, findLogsByGameIds } = createService({
+      games: [makeGame({ id: 1 }), makeGame({ id: 2 })],
+      players: [
+        {
+          gameId: 1,
+          playerId: 11,
+          team: 'home',
+          player: { id: 11, name: 'home player' },
+        },
+        {
+          gameId: 2,
+          playerId: 22,
+          team: 'away',
+          player: { id: 22, name: 'away player' },
+        },
+      ],
+      logs: [
+        { id: 101, gameId: 1 },
+        { id: 202, gameId: 2 },
+      ],
+    });
+
+    const result = await service.getGames(GROUP_ID);
+
+    expect(findPlayersByGameIds).toHaveBeenCalledTimes(1);
+    expect(findPlayersByGameIds).toHaveBeenCalledWith(GROUP_ID, [1, 2]);
+    expect(findLogsByGameIds).toHaveBeenCalledTimes(1);
+    expect(findLogsByGameIds).toHaveBeenCalledWith([1, 2]);
+    expect(result.games[0].homePlayers).toEqual([
+      { id: 11, name: 'home player', team: 'home' },
+    ]);
+    expect(result.games[1].awayPlayers).toEqual([
+      { id: 22, name: 'away player', team: 'away' },
+    ]);
+    expect(result.games[0].logs).toEqual([{ id: 101, gameId: 1 }]);
+    expect(result.games[1].logs).toEqual([{ id: 202, gameId: 2 }]);
   });
 
   test('options(from/to 포함)가 gameRepository.findByGroupId에 그대로 전달된다', async () => {

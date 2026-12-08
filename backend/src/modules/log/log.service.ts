@@ -149,21 +149,25 @@ export class LogService {
     const game = await this.assertGameInGroup(log.gameId, userGroupId);
 
     // 선수/기록 항목도 요청자 그룹 소속인지 검증한다.
-    await assertIdsInGroup(
-      this.dataSource.getRepository(PlayerEntity),
-      [log.playerId],
-      userGroupId,
-      '다른 그룹의 선수는 사용할 수 없습니다.',
-    );
-    await assertIdsInGroup(
-      this.dataSource.getRepository(Logitem),
-      [log.logitemId],
-      userGroupId,
-      '다른 그룹의 기록 항목은 사용할 수 없습니다.',
-    );
+    // 서로 의존하지 않는 소유권 검증과 마지막 순번 조회는 함께 실행한다.
+    // 기록 입력의 DB 왕복 횟수를 줄여 이동통신망에서의 체감 지연과 풀 점유를 낮춘다.
+    const [, , lastLog] = await Promise.all([
+      assertIdsInGroup(
+        this.dataSource.getRepository(PlayerEntity),
+        [log.playerId],
+        userGroupId,
+        '다른 그룹의 선수는 사용할 수 없습니다.',
+      ),
+      assertIdsInGroup(
+        this.dataSource.getRepository(Logitem),
+        [log.logitemId],
+        userGroupId,
+        '다른 그룹의 기록 항목은 사용할 수 없습니다.',
+      ),
+      this.logRepository.findLastLogByGameId(log.gameId),
+    ]);
 
-    // 현재 게임의 마지막 시퀀스 번호 조회
-    const lastLog = await this.logRepository.findLastLogByGameId(log.gameId);
+    // 현재 게임의 마지막 시퀀스 번호 조회 결과로 새 순번을 만든다.
     const sequence = lastLog ? lastLog.sequence + 1 : 1;
 
     // 쿼터는 클라이언트가 아닌 서버(게임의 현재 쿼터)가 결정한다.

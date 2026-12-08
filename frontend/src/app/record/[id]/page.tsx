@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import styled from "styled-components";
 import { Game, LogItem, Log } from "@/types/game";
@@ -760,14 +760,9 @@ export default function RecordPage() {
   const [selectedPlayer, setSelectedPlayer] = useState<number | null>(null);
   const [selectedLogItem, setSelectedLogItem] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
-  const [selectedTeam, setSelectedTeam] = useState<'home' | 'away' | null>(null);
-  const [homeScore, setHomeScore] = useState(0);
-  const [awayScore, setAwayScore] = useState(0);
-  const [foulCount, setFoulCount] = useState<{[playerId: number]: number}>({});
-  const [teamFouls, setTeamFouls] = useState<{ home: number; away: number }>({
-    home: 0,
-    away: 0,
-  });
+  const [selectedTeam, setSelectedTeam] = useState<"home" | "away" | null>(
+    null,
+  );
   const [isTeamPositionSwapped, setIsTeamPositionSwapped] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isChangingQuarter, setIsChangingQuarter] = useState(false);
@@ -775,6 +770,7 @@ export default function RecordPage() {
   const headerRef = useRef<HTMLDivElement>(null);
   const isCompactLandscape = useCompactLandscape();
   const [quarterExpanded, setQuarterExpanded] = useState(false);
+  const optimisticLogIdRef = useRef(-1);
 
   // 가로 모드에서 헤더와 기록 패널은 둘 다 position: fixed로 화면에 고정되는데,
   // 기록 패널을 헤더 바로 아래에 놓으려면 헤더의 실제 높이가 필요하다.
@@ -794,6 +790,75 @@ export default function RecordPage() {
 
   // 기록 입력은 로그인 + 이 경기가 내 소속 그룹의 경기일 때만 허용한다.
   const canRecord = !!user && !!game && user.groupId === game.groupId;
+
+  const { homeScore, awayScore, foulCount, teamFouls, processedLogs } =
+    useMemo(() => {
+      const empty = {
+        homeScore: 0,
+        awayScore: 0,
+        foulCount: {} as Record<number, number>,
+        teamFouls: { home: 0, away: 0 },
+        processedLogs: [] as Array<
+          Log & {
+            playerName: string;
+            actionName: string;
+            team: "home" | "away";
+          }
+        >,
+      };
+      if (!game) return empty;
+
+      const homePlayerIds = new Set(
+        game.homePlayers.map((player) => player.id),
+      );
+      const playersById = new Map(
+        [...game.homePlayers, ...game.awayPlayers].map((player) => [
+          player.id,
+          player,
+        ]),
+      );
+      const logItemsById = new Map(logItems.map((item) => [item.id, item]));
+      const fouls: Record<number, number> = {};
+      const currentQuarter = game.currentQuarter ?? 1;
+      const foulBucket = (quarter: number) => (quarter >= 4 ? 4 : quarter);
+      let home = 0;
+      let away = 0;
+      let homeTeamFouls = 0;
+      let awayTeamFouls = 0;
+
+      const displayLogs = (game.logs ?? []).map((log) => {
+        const isHomePlayer = homePlayerIds.has(log.playerId);
+        const logItem = logItemsById.get(log.logitemId);
+
+        if (logItem) {
+          if (isHomePlayer) home += logItem.value;
+          else away += logItem.value;
+        }
+
+        if (logItem?.name === "파울") {
+          fouls[log.playerId] = (fouls[log.playerId] ?? 0) + 1;
+          if (foulBucket(log.quarter ?? 1) === foulBucket(currentQuarter)) {
+            if (isHomePlayer) homeTeamFouls += 1;
+            else awayTeamFouls += 1;
+          }
+        }
+
+        return {
+          ...log,
+          playerName: playersById.get(log.playerId)?.name ?? "알 수 없음",
+          actionName: logItem?.name ?? "알 수 없음",
+          team: isHomePlayer ? ("home" as const) : ("away" as const),
+        };
+      });
+
+      return {
+        homeScore: home,
+        awayScore: away,
+        foulCount: fouls,
+        teamFouls: { home: homeTeamFouls, away: awayTeamFouls },
+        processedLogs: displayLogs.reverse(),
+      };
+    }, [game, logItems]);
 
   const fetchGameData = async () => {
     try {
@@ -876,51 +941,6 @@ export default function RecordPage() {
       fetchGameData();
     }
   }, [params.id]);
-  // 로그에서 스코어 계산
-  useEffect(() => {
-    if (!game) return;
-
-    let home = 0;
-    let away = 0;
-    const fouls: { [playerId: number]: number } = {};
-    // 현재 쿼터의 팀별 파울 합산 (팀파울) — 쿼터가 바뀌면 0부터 다시 센다.
-    // 단, 연장전은 4쿼터의 연장으로 간주해 4쿼터 팀파울을 이어서 센다 (FIBA 규칙).
-    const currentQuarter = game.currentQuarter ?? 1;
-    const foulBucket = (quarter: number) => (quarter >= 4 ? 4 : quarter);
-    let homeTeamFouls = 0;
-    let awayTeamFouls = 0;
-
-    game.logs?.forEach(log => {
-      const isHomePlayer = game.homePlayers.some(p => p.id === log.playerId);
-      const logItem = logItems.find(item => item.id === log.logitemId);
-
-      if (logItem) {
-        if (isHomePlayer) {
-          home += logItem.value;
-        } else {
-          away += logItem.value;
-        }
-      }
-      if (logItem?.name === "파울") {
-        fouls[log.playerId] = (fouls[log.playerId] || 0) + 1;
-        // 구 로그(quarter null)는 1쿼터로 간주
-        if (foulBucket(log.quarter ?? 1) === foulBucket(currentQuarter)) {
-          if (isHomePlayer) {
-            homeTeamFouls += 1;
-          } else {
-            awayTeamFouls += 1;
-          }
-        }
-      }
-    });
-
-    setFoulCount(fouls);
-    setTeamFouls({ home: homeTeamFouls, away: awayTeamFouls });
-
-    setHomeScore(home);
-    setAwayScore(away);
-  }, [game, logItems]);
-
   const handlePlayerSelect = (playerId: number, team: 'home' | 'away') => {
     if (!canRecord) {
       showToast(
@@ -955,22 +975,40 @@ export default function RecordPage() {
   const handleRecordLog = async (logItemId: number) => {
     if (!selectedPlayer || !game) return;
 
-    const logItem = logItems.find(item => item.id === logItemId);
+    const logItem = logItems.find((item) => item.id === logItemId);
     if (!logItem) return;
 
+    const optimisticId = optimisticLogIdRef.current--;
+    const optimisticLog = {
+      id: optimisticId,
+      groupId: game.groupId,
+      gameId: game.id,
+      playerId: selectedPlayer,
+      logitemId: logItemId,
+      quarter: game.currentQuarter ?? 1,
+    } as Log;
+
+    // 네트워크 왕복을 기다리지 않고 점수와 기록 피드를 즉시 갱신한다.
+    setGame((prev) =>
+      prev ? { ...prev, logs: [...(prev.logs ?? []), optimisticLog] } : prev,
+    );
     setIsRecording(true);
     try {
       // 로그 저장
-      const response = await api.post("/log", {
-        gameId: game.id,
-        playerId: selectedPlayer,
-        logitemId: logItemId,
-        groupId: game.groupId
-      }, {
-        headers: {
-          Authorization: `Bearer ${user?.accessToken}`,
+      const response = await api.post(
+        "/log",
+        {
+          gameId: game.id,
+          playerId: selectedPlayer,
+          logitemId: logItemId,
+          groupId: game.groupId,
         },
-      });
+        {
+          headers: {
+            Authorization: `Bearer ${user?.accessToken}`,
+          },
+        },
+      );
 
       // 전체 재조회 대신 응답으로 받은 로그를 로컬 상태에 즉시 반영해
       // 경기 중 기록 지연과 화면 깜빡임을 줄인다.
@@ -990,7 +1028,7 @@ export default function RecordPage() {
           playerId: created.playerId ?? selectedPlayer,
           logitemId: created.logitemId ?? logItemId,
         } as Log;
-        setGame(prev =>
+        setGame((prev) =>
           prev
             ? {
                 ...prev,
@@ -999,7 +1037,9 @@ export default function RecordPage() {
                   typeof created.quarter === "number"
                     ? created.quarter
                     : prev.currentQuarter,
-                logs: [...(prev.logs ?? []), newLog],
+                logs: (prev.logs ?? []).map((log) =>
+                  log.id === optimisticId ? newLog : log,
+                ),
               }
             : prev,
         );
@@ -1011,8 +1051,16 @@ export default function RecordPage() {
       setSelectedPlayer(null);
       setSelectedTeam(null);
       setSelectedLogItem(null);
-
     } catch (error) {
+      // 서버 저장에 실패하면 먼저 보여준 임시 기록만 제거한다.
+      setGame((prev) =>
+        prev
+          ? {
+              ...prev,
+              logs: (prev.logs ?? []).filter((log) => log.id !== optimisticId),
+            }
+          : prev,
+      );
       console.error("기록 저장에 실패했습니다:", error);
       showToast("기록 저장에 실패했습니다. 다시 시도해주세요.", "error");
     } finally {
@@ -1026,26 +1074,9 @@ export default function RecordPage() {
     setSelectedLogItem(null);
   };
 
-  // 로그 데이터를 처리하는 함수
-  const getProcessedLogs = () => {
-    if (!game || !game.logs) return [];
-
-    return [...game.logs]
-      .map(log => {
-        const player = [...game.homePlayers, ...game.awayPlayers].find(p => p.id === log.playerId);
-        const logItem = logItems.find(item => item.id === log.logitemId);
-        return {
-          ...log,
-          playerName: player?.name || '알 수 없음',
-          actionName: logItem?.name || '알 수 없음',
-          team: game.homePlayers.some(p => p.id === log.playerId) ? 'home' : 'away'
-        };
-      })
-      .reverse(); // 최근 기록이 위에 오도록 역순 정렬
-  };
-
   // 실행 취소
   const handleUndo = async () => {
+    if (isRecording) return;
     if (!game || !game.logs || game.logs.length === 0) return;
     if (!canRecord) {
       showToast(
@@ -1274,7 +1305,7 @@ export default function RecordPage() {
           <HistoryButtonContainer>
           <HistoryButton
             onClick={handleUndo}
-            disabled={!game?.logs || game.logs.length === 0}
+            disabled={isRecording || !game?.logs || game.logs.length === 0}
             title="마지막 기록 취소"
             aria-label="마지막 기록 취소"
           >
@@ -1285,7 +1316,7 @@ export default function RecordPage() {
           </HistoryButton>
           </HistoryButtonContainer>
           <LogFeed>
-            {getProcessedLogs().map((log, index) => (
+            {processedLogs.map((log, index) => (
               <LogHistoryItem key={log.id || index}>
                 <LogHistoryPlayerName style={{
                   color: log.team === 'home' ? 'var(--primary-color)' : '#ef4444'
@@ -1296,7 +1327,7 @@ export default function RecordPage() {
                 <LogQuarterLabel>{formatQuarter(log.quarter)}</LogQuarterLabel>
               </LogHistoryItem>
             ))}
-            {getProcessedLogs().length === 0 && (
+            {processedLogs.length === 0 && (
               <LogHistoryItem>기록된 로그가 없습니다.</LogHistoryItem>
             )}
           </LogFeed>

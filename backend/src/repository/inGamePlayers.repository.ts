@@ -1,6 +1,6 @@
 import { InjectRepository } from '@nestjs/typeorm';
 import { InGamePlayer } from 'src/entities/InGamePlayer.entity';
-import { QueryRunner, Repository } from 'typeorm';
+import { In, QueryRunner, Repository } from 'typeorm';
 
 export class InGamePlayersRepository extends Repository<InGamePlayer> {
   constructor(
@@ -24,6 +24,20 @@ export class InGamePlayersRepository extends Repository<InGamePlayer> {
         groupId,
         gameId,
         team,
+      },
+      relations: ['player'],
+    });
+  }
+
+  async findPlayersByGameIds(
+    groupId: number,
+    gameIds: number[],
+  ): Promise<InGamePlayer[]> {
+    if (gameIds.length === 0) return [];
+    return this.inGamePlayersRepository.find({
+      where: {
+        groupId,
+        gameId: In(gameIds),
       },
       relations: ['player'],
     });
