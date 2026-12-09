@@ -21,6 +21,8 @@ const createService = (
   const dataSource = {
     getRepository: jest.fn().mockReturnValue({
       count: jest.fn().mockResolvedValue(ownedIdCount),
+      findOne: jest.fn().mockResolvedValue({ participated: false, active: true }),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
     }),
   };
   const service = new LogService(

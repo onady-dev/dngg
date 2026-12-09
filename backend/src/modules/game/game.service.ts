@@ -21,6 +21,7 @@ import { Log } from 'src/entities/Log.entity';
 import { LogRepository } from 'src/repository/log.repository';
 import { Subscription } from 'src/entities/Subscription.entity';
 import { Group } from 'src/entities/Group.entity';
+import { Team } from 'src/entities/Team.entity';
 import {
   ACTIVE_STATUSES,
   SUBSCRIPTION_REQUIRED_CODE,
@@ -87,7 +88,7 @@ export class GameService {
         homeTeamName: game.homeTeamName,
         awayTeamName: game.awayTeamName,
         homePlayers: gamePlayers
-          .filter((player) => player.team === 'home')
+          .filter((player) => player.team === 'home' && player.active !== false)
           .flatMap((player) =>
             player.player
               ? [
@@ -95,12 +96,15 @@ export class GameService {
                     id: player.playerId,
                     name: player.player.name,
                     team: player.team,
+                    ...(player.participated !== undefined
+                      ? { participated: player.participated }
+                      : {}),
                   },
                 ]
               : [],
           ),
         awayPlayers: gamePlayers
-          .filter((player) => player.team === 'away')
+          .filter((player) => player.team === 'away' && player.active !== false)
           .flatMap((player) =>
             player.player
               ? [
@@ -108,6 +112,9 @@ export class GameService {
                     id: player.playerId,
                     name: player.player.name,
                     team: player.team,
+                    ...(player.participated !== undefined
+                      ? { participated: player.participated }
+                      : {}),
                   },
                 ]
               : [],
@@ -135,6 +142,40 @@ export class GameService {
     }
     await this.gameRepository.updateGameQuarter(id, quarter);
     return this.gameRepository.findOne({ where: { id } });
+  }
+
+  async updatePlayerParticipation(
+    gameId: number,
+    playerId: number,
+    participated: boolean,
+    userGroupId: number,
+  ) {
+    const game = await this.assertGameInGroup(gameId, userGroupId);
+    if (game.status !== 'IN_PROGRESS') {
+      throw new HttpException(
+        '진행 중인 경기에서만 출전 여부를 변경할 수 있습니다.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    if (!participated) {
+      const logCount = await this.dataSource.getRepository(Log).count({
+        where: { gameId, playerId },
+      });
+      if (logCount > 0) {
+        throw new HttpException(
+          '기록이 있는 선수는 미출전으로 변경할 수 없습니다.',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+    }
+    const result = await this.dataSource.getRepository(InGamePlayer).update(
+      { groupId: userGroupId, gameId, playerId, active: true },
+      { participated },
+    );
+    if (!result.affected) {
+      throw new HttpException('경기 명단에서 선수를 찾을 수 없습니다.', HttpStatus.NOT_FOUND);
+    }
+    return { gameId, playerId, participated };
   }
 
   // 대상 게임이 요청자의 소속 그룹 소유인지 검증한다.
@@ -173,10 +214,18 @@ export class GameService {
       awayTeamName: game.awayTeamName,
       homePlayers: game.inGamePlayers
         .filter((player) => player.team === 'home' && player.player)
-        .map((player) => player.player),
+        .map((player) => ({
+          ...player.player,
+          active: player.active,
+          participated: player.participated,
+        })),
       awayPlayers: game.inGamePlayers
         .filter((player) => player.team === 'away' && player.player)
-        .map((player) => player.player),
+        .map((player) => ({
+          ...player.player,
+          active: player.active,
+          participated: player.participated,
+        })),
       logs: game.logs,
       currentQuarter: game.currentQuarter,
       status: game.status,
@@ -244,6 +293,14 @@ export class GameService {
       '다른 그룹의 선수는 사용할 수 없습니다.',
     );
     await assertIdsInGroup(
+      this.dataSource.getRepository(Team),
+      [dto.homeTeamId, dto.awayTeamId].filter(
+        (id): id is number => id !== undefined,
+      ),
+      userGroupId,
+      '다른 그룹의 팀은 사용할 수 없습니다.',
+    );
+    await assertIdsInGroup(
       this.dataSource.getRepository(Logitem),
       requestLogs.map((log) => log.logitemId),
       userGroupId,
@@ -303,6 +360,8 @@ export class GameService {
         awayPlayers,
         homeTeamName,
         awayTeamName,
+        homeTeamId,
+        awayTeamId,
         logs,
       } = dto;
 
@@ -323,6 +382,8 @@ export class GameService {
         date: new Date(),
         homeTeamName,
         awayTeamName,
+        homeTeamId: homeTeamId ?? existingGame?.homeTeamId ?? null,
+        awayTeamId: awayTeamId ?? existingGame?.awayTeamId ?? null,
       });
 
       // 게임 저장
@@ -363,6 +424,8 @@ export class GameService {
           gameId,
           playerId,
           team: 'home',
+          participated: false,
+          active: true,
         });
         await this.inGamePlayersRepository.saveInGamePlayers(
           gcpInstance,
@@ -377,6 +440,8 @@ export class GameService {
           gameId,
           playerId,
           team: 'away',
+          participated: false,
+          active: true,
         });
         await this.inGamePlayersRepository.saveInGamePlayers(
           gcpInstance,

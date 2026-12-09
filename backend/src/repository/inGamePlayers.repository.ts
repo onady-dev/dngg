@@ -66,6 +66,7 @@ export class InGamePlayersRepository extends Repository<InGamePlayer> {
       .createQueryBuilder('igp')
       .innerJoin('igp.game', 'game')
       .where('igp.playerId = :id', { id })
+      .andWhere('igp.participated = true')
       .andWhere("game.status != 'DELETED'")
       .getCount();
   }

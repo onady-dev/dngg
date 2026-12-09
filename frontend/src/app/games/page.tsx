@@ -813,6 +813,8 @@ const GamesPage = () => {
         groupId: selectedGroup,
         homeTeamName: selectedTeams.teamA.name,
         awayTeamName: selectedTeams.teamB.name,
+        homeTeamId: selectedTeams.teamA.id,
+        awayTeamId: selectedTeams.teamB.id,
         homePlayers: selectedTeams.teamA.players,
         awayPlayers: selectedTeams.teamB.players,
         status: "IN_PROGRESS",

@@ -32,6 +32,7 @@ export class TeamImpactRepository {
       // SQL에서 ISO 문자열로 포맷한다 (log.repository의 TO_CHAR 규칙과 동일).
       .addSelect("TO_CHAR(game.date, 'YYYY-MM-DD')", 'date')
       .where('igp.playerId = :playerId', { playerId })
+      .andWhere('igp.participated = true')
       .andWhere("game.status = 'FINISHED'");
 
     if (seasonId !== undefined && seasonId !== null) {
@@ -121,6 +122,7 @@ export class TeamImpactRepository {
       .addSelect('igp.playerId', 'playerId')
       .addSelect('player.name', 'name')
       .where('igp.gameId IN (:...gameIds)', { gameIds })
+      .andWhere('igp.participated = true')
       .andWhere('igp.playerId != :playerId', { playerId })
       .getRawMany();
     return rows.map((r) => ({

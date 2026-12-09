@@ -410,6 +410,21 @@ const PlayerButton = styled.button<{ isSelected: boolean }>`
   }
 `;
 
+const ParticipationToggle = styled.span<{ participated: boolean }>`
+  position: absolute;
+  right: 0.2rem;
+  bottom: 0.15rem;
+  z-index: 3;
+  border-radius: 999px;
+  padding: 0.08rem 0.35rem;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1.25;
+  background: ${(props) => (props.participated ? '#dcfce7' : '#f3f4f6')};
+  color: ${(props) => (props.participated ? '#166534' : '#6b7280')};
+  border: 1px solid ${(props) => (props.participated ? '#86efac' : '#d1d5db')};
+`;
+
 const PlayerBadge = styled.span`
   position: absolute;
   top: 1px;
@@ -877,6 +892,16 @@ export default function RecordPage() {
     }
   };
 
+  const refreshGame = async () => {
+    if (!params.id || isRecording) return;
+    try {
+      const response = await api.get<Game>(`/game/${params.id}`);
+      setGame(response.data);
+    } catch {
+      // Background roster refresh failures must not interrupt live recording.
+    }
+  };
+
   // 전역 헤더를 숨기는 useEffect
   useEffect(() => {
     // 헤더 숨기기
@@ -941,6 +966,38 @@ export default function RecordPage() {
       fetchGameData();
     }
   }, [params.id]);
+
+  // Team edits can happen in another tab or device while this screen is open.
+  useEffect(() => {
+    if (!params.id || !game || game.status !== 'IN_PROGRESS') return;
+    const timer = window.setInterval(refreshGame, 5000);
+    return () => window.clearInterval(timer);
+  }, [params.id, game?.status, isRecording]);
+
+  const handleParticipationToggle = async (
+    playerId: number,
+    participated: boolean,
+  ) => {
+    if (!game || !canRecord || game.status !== 'IN_PROGRESS') return;
+    try {
+      await api.patch(
+        `/game/${game.id}/players/${playerId}/participation`,
+        { participated: !participated },
+      );
+      setGame((prev) => prev ? {
+        ...prev,
+        homePlayers: prev.homePlayers.map((player) =>
+          player.id === playerId ? { ...player, participated: !participated } : player,
+        ),
+        awayPlayers: prev.awayPlayers.map((player) =>
+          player.id === playerId ? { ...player, participated: !participated } : player,
+        ),
+      } : prev);
+    } catch (error: any) {
+      const message = error?.response?.data?.message ?? '출전 여부를 변경하지 못했습니다.';
+      showToast(Array.isArray(message) ? message.join(' / ') : message, 'error');
+    }
+  };
   const handlePlayerSelect = (playerId: number, team: 'home' | 'away') => {
     if (!canRecord) {
       showToast(
@@ -1039,6 +1096,16 @@ export default function RecordPage() {
                     : prev.currentQuarter,
                 logs: (prev.logs ?? []).map((log) =>
                   log.id === optimisticId ? newLog : log,
+                ),
+                homePlayers: prev.homePlayers.map((player) =>
+                  player.id === selectedPlayer
+                    ? { ...player, participated: true }
+                    : player,
+                ),
+                awayPlayers: prev.awayPlayers.map((player) =>
+                  player.id === selectedPlayer
+                    ? { ...player, participated: true }
+                    : player,
                 ),
               }
             : prev,
@@ -1144,12 +1211,12 @@ export default function RecordPage() {
 
   // 현재 위치에 따른 팀 데이터
   const leftTeam = isTeamPositionSwapped ?
-    { name: game.awayTeamName, players: game.awayPlayers, type: 'away' as const, score: awayScore } :
-    { name: game.homeTeamName, players: game.homePlayers, type: 'home' as const, score: homeScore };
+    { name: game.awayTeamName, players: game.awayPlayers.filter((p) => p.active !== false), type: 'away' as const, score: awayScore } :
+    { name: game.homeTeamName, players: game.homePlayers.filter((p) => p.active !== false), type: 'home' as const, score: homeScore };
 
   const rightTeam = isTeamPositionSwapped ?
-    { name: game.homeTeamName, players: game.homePlayers, type: 'home' as const, score: homeScore } :
-    { name: game.awayTeamName, players: game.awayPlayers, type: 'away' as const, score: awayScore };
+    { name: game.homeTeamName, players: game.homePlayers.filter((p) => p.active !== false), type: 'home' as const, score: homeScore } :
+    { name: game.awayTeamName, players: game.awayPlayers.filter((p) => p.active !== false), type: 'away' as const, score: awayScore };
 
   return (
     <>
@@ -1275,6 +1342,20 @@ export default function RecordPage() {
                   onClick={() => handlePlayerSelect(player.id, leftTeam.type)}
                 >
                   {player.name}
+                  {canRecord && game.status === 'IN_PROGRESS' && (
+                    <ParticipationToggle
+                      participated={player.participated === true}
+                      role="button"
+                      tabIndex={0}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        handleParticipationToggle(player.id, player.participated === true);
+                      }}
+                      aria-label={`${player.name} ${player.participated ? '미출전 처리' : '출전 처리'}`}
+                    >
+                      {player.participated ? '출전' : '미출전'}
+                    </ParticipationToggle>
+                  )}
                   {(foulCount[player.id] ?? 0) > 0 && (
                     <PlayerBadge title="파울 수">{foulCount[player.id]}</PlayerBadge>
                   )}
@@ -1357,6 +1438,20 @@ export default function RecordPage() {
                   onClick={() => handlePlayerSelect(player.id, rightTeam.type)}
                 >
                   {player.name}
+                  {canRecord && game.status === 'IN_PROGRESS' && (
+                    <ParticipationToggle
+                      participated={player.participated === true}
+                      role="button"
+                      tabIndex={0}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        handleParticipationToggle(player.id, player.participated === true);
+                      }}
+                      aria-label={`${player.name} ${player.participated ? '미출전 처리' : '출전 처리'}`}
+                    >
+                      {player.participated ? '출전' : '미출전'}
+                    </ParticipationToggle>
+                  )}
                   {(foulCount[player.id] ?? 0) > 0 && (
                     <PlayerBadge title="파울 수">{foulCount[player.id]}</PlayerBadge>
                   )}

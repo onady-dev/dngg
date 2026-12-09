@@ -64,6 +64,7 @@ export class AbilityRepository {
       .select('igp.playerId', 'playerId')
       .addSelect('COUNT(DISTINCT igp.gameId)', 'gamesPlayed')
       .where('igp.groupId = :groupId', { groupId })
+      .andWhere('igp.participated = true')
       .andWhere("game.status != 'DELETED'");
 
     if (seasonId !== undefined && seasonId !== null) {

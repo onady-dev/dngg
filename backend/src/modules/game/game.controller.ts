@@ -17,6 +17,7 @@ import {
   PostGameAndLogsRequestDto,
   PostGameRequestDto,
   PatchGameQuarterRequestDto,
+  PatchGameParticipationRequestDto,
   PutGameSeasonRequestDto,
 } from './game.request.dto';
 import { AuthGuard } from '@nestjs/passport';
@@ -85,6 +86,22 @@ export class GameController {
     @Body(ValidationPipe) dto: PatchGameQuarterRequestDto,
   ) {
     return this.gameService.updateGameQuarter(id, dto.quarter, req.user.groupId);
+  }
+
+  @Patch(':id/players/:playerId/participation')
+  @UseGuards(AuthGuard('jwt'))
+  async updatePlayerParticipation(
+    @Request() req,
+    @Param('id') id: number,
+    @Param('playerId') playerId: number,
+    @Body(ValidationPipe) dto: PatchGameParticipationRequestDto,
+  ) {
+    return this.gameService.updatePlayerParticipation(
+      Number(id),
+      Number(playerId),
+      dto.participated,
+      req.user.groupId,
+    );
   }
 
   @Delete(':id')

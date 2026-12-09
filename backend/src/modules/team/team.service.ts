@@ -7,6 +7,8 @@ import { plainToInstance } from 'class-transformer';
 import { DataSource } from 'typeorm';
 import { Team } from 'src/entities/Team.entity';
 import { TeamPlayer } from 'src/entities/TeamPlayer.entity';
+import { Game } from 'src/entities/Game.entity';
+import { InGamePlayer } from 'src/entities/InGamePlayer.entity';
 import { TeamRepository } from 'src/repository/team.repository';
 import { TeamPlayerRepository } from 'src/repository/teamPlayer.repository';
 import { PlayerRepository } from 'src/repository/player.repository';
@@ -86,6 +88,13 @@ export class TeamService {
       if (playerIds !== undefined) {
         await this.replaceTeamPlayers(id, groupId, playerIds, queryRunner);
       }
+      await this.syncInProgressGames(
+        id,
+        groupId,
+        team.name,
+        name ?? team.name,
+        queryRunner,
+      );
       await queryRunner.commitTransaction();
       return this.findTeamResponse(id, groupId);
     } catch (error) {
@@ -211,6 +220,73 @@ export class TeamService {
         teamPlayerInstance,
         queryRunner,
       );
+    }
+  }
+
+  private async syncInProgressGames(
+    teamId: number,
+    groupId: number,
+    previousName: string,
+    currentName: string,
+    queryRunner,
+  ) {
+    const games = await queryRunner.manager
+      .createQueryBuilder(Game, 'game')
+      .where('game.groupId = :groupId', { groupId })
+      .andWhere("game.status = 'IN_PROGRESS'")
+      .andWhere(
+        '(game.homeTeamId = :teamId OR game.awayTeamId = :teamId OR ' +
+          '(game.homeTeamId IS NULL AND game.homeTeamName = :previousName) OR ' +
+          '(game.awayTeamId IS NULL AND game.awayTeamName = :previousName))',
+        { teamId, previousName },
+      )
+      .getMany();
+    if (games.length === 0) return;
+
+    const memberships = await queryRunner.manager.find(TeamPlayer, {
+      where: { teamId, groupId },
+    });
+    const currentPlayerIds = new Set(memberships.map((item) => item.playerId));
+
+    for (const game of games) {
+      const sides: Array<'home' | 'away'> = [];
+      if (game.homeTeamId === teamId || (!game.homeTeamId && game.homeTeamName === previousName)) {
+        sides.push('home');
+        game.homeTeamId = teamId;
+        game.homeTeamName = currentName;
+      }
+      if (game.awayTeamId === teamId || (!game.awayTeamId && game.awayTeamName === previousName)) {
+        sides.push('away');
+        game.awayTeamId = teamId;
+        game.awayTeamName = currentName;
+      }
+      await queryRunner.manager.save(Game, game);
+
+      for (const side of sides) {
+        const existing = await queryRunner.manager.find(InGamePlayer, {
+          where: { groupId, gameId: game.id, team: side },
+        });
+        const byPlayerId = new Map(existing.map((item) => [item.playerId, item]));
+
+        for (const item of existing) {
+          const shouldBeActive = currentPlayerIds.has(item.playerId);
+          if (item.active !== shouldBeActive) {
+            item.active = shouldBeActive;
+            await queryRunner.manager.save(InGamePlayer, item);
+          }
+        }
+        for (const playerId of currentPlayerIds) {
+          if (byPlayerId.has(playerId)) continue;
+          await queryRunner.manager.save(InGamePlayer, {
+            groupId,
+            gameId: game.id,
+            playerId,
+            team: side,
+            active: true,
+            participated: false,
+          });
+        }
+      }
     }
   }
 

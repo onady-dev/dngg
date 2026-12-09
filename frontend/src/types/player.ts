@@ -6,6 +6,8 @@ export interface Player {
   teamId?: string;
   position?: string;
   image?: string;
+  active?: boolean;
+  participated?: boolean;
 }
 
 export interface Team {

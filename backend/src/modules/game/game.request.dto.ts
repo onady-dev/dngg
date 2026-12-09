@@ -1,6 +1,7 @@
 import {
   ArrayMaxSize,
   ArrayNotEmpty,
+  IsBoolean,
   IsArray,
   IsInt,
   IsNotEmpty,
@@ -34,6 +35,12 @@ export class PostGameAndLogsRequestDto {
   @IsNotEmpty()
   @IsString()
   awayTeamName: string;
+  @IsOptional()
+  @IsNumber()
+  homeTeamId?: number;
+  @IsOptional()
+  @IsNumber()
+  awayTeamId?: number;
   @IsNotEmpty()
   @IsArray()
   homePlayers: HomePlayer[];
@@ -71,6 +78,12 @@ export class PatchGameQuarterRequestDto {
   @Min(1)
   @Max(10)
   quarter: number;
+}
+
+export class PatchGameParticipationRequestDto {
+  @IsNotEmpty()
+  @IsBoolean()
+  participated: boolean;
 }
 
 export class PutGameSeasonRequestDto {

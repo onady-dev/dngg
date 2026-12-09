@@ -19,6 +19,12 @@ export class Game {
   homeTeamName: string;
   @Column('varchar', { length: 20, nullable: true })
   awayTeamName: string;
+  // Names are kept as a historical display snapshot. IDs let an in-progress
+  // game follow later team roster/name changes without relying on name matching.
+  @Column('int', { nullable: true })
+  homeTeamId: number | null;
+  @Column('int', { nullable: true })
+  awayTeamId: number | null;
   @Column({
     type: 'varchar',
     default: 'IN_PROGRESS',

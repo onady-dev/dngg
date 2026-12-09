@@ -167,6 +167,21 @@ export class LogService {
       this.logRepository.findLastLogByGameId(log.gameId),
     ]);
 
+    const rosterPlayer = await this.dataSource.getRepository(InGamePlayer).findOne({
+      where: {
+        groupId: userGroupId,
+        gameId: log.gameId,
+        playerId: log.playerId,
+        active: true,
+      },
+    });
+    if (!rosterPlayer) {
+      throw new HttpException(
+        '현재 경기 명단에 포함된 선수만 기록할 수 있습니다.',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
     // 현재 게임의 마지막 시퀀스 번호 조회 결과로 새 순번을 만든다.
     const sequence = lastLog ? lastLog.sequence + 1 : 1;
 
@@ -176,7 +191,15 @@ export class LogService {
       sequence,
       quarter: game.currentQuarter ?? 1,
     });
-    return this.logRepository.createLog(logInstance);
+    const created = await this.logRepository.createLog(logInstance);
+    // A recorded event is definitive evidence that the player took part.
+    if (!rosterPlayer.participated) {
+      await this.dataSource.getRepository(InGamePlayer).update(
+        { groupId: userGroupId, gameId: log.gameId, playerId: log.playerId },
+        { participated: true },
+      );
+    }
+    return created;
   }
 
   async undoLastLog(gameId: number, userGroupId: number) {

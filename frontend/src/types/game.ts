@@ -12,6 +12,8 @@ export interface Game {
   logs: Log[];
   seasonId?: number | null; // 시즌 미지정이면 null, 구버전 백엔드면 undefined
   currentQuarter?: number; // 백엔드 미배포 시 undefined → 1로 간주
+  homeTeamId?: number | null;
+  awayTeamId?: number | null;
 }
 
 export interface LogItem {

@@ -17,6 +17,13 @@ export class InGamePlayer {
   playerId: number;
   @Column('varchar', { length: 10 })
   team: string;
+  // The game roster and actual participation are intentionally separate.
+  // Existing rows default to true so deploying this column does not rewrite
+  // historical per-game averages.
+  @Column('boolean', { default: true })
+  participated: boolean;
+  @Column('boolean', { default: true })
+  active: boolean;
   
   @ManyToOne(() => Game, (game) => game.inGamePlayers)
   game: Game;
