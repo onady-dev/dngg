@@ -61,6 +61,33 @@ export const GameHeaderContent = styled.div`
   }
 `;
 
+export const GameMetaRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+`;
+
+export const GameStatus = styled.span<{ status: "READY" | "IN_PROGRESS" | "FINISHED" }>`
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: ${(props) =>
+    props.status === "IN_PROGRESS"
+      ? "#047857"
+      : props.status === "FINISHED"
+        ? "#475569"
+        : "#1d4ed8"};
+  background: ${(props) =>
+    props.status === "IN_PROGRESS"
+      ? "#d1fae5"
+      : props.status === "FINISHED"
+        ? "#e2e8f0"
+        : "#dbeafe"};
+`;
+
 export const GameInfo = styled.div`
   display: flex;
   align-items: flex-start;
@@ -201,10 +228,103 @@ export const PlayerList = styled.div`
 `;
 
 export const PlayerItem = styled.div`
-  padding: 1rem;
+  padding: 0.85rem 1rem;
   background-color: #f8fafc;
   border-radius: 0.5rem;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+`;
+
+export const PlayerSummary = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+`;
+
+export const PlayerIdentity = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+`;
+
+export const PlayerLinkButton = styled.button`
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-color);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--primary-color);
+    text-decoration: underline;
+  }
+`;
+
+export const PlayerScoreBadge = styled.span`
+  flex: 0 0 auto;
+  padding: 0.18rem 0.45rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.75rem;
+  font-weight: 700;
+`;
+
+export const ParticipationBadge = styled.span`
+  flex: 0 0 auto;
+  padding: 0.18rem 0.45rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 700;
+`;
+
+export const PlayerRecordToggle = styled.button`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex: 0 0 auto;
+  padding: 0.3rem 0.45rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: #64748b;
+  font-size: 0.75rem;
+  font-weight: 650;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: #e2e8f0;
+    color: #334155;
+  }
+`;
+
+export const ToggleChevron = styled.span<{ expanded: boolean }>`
+  display: inline-block;
+  transform: rotate(${(props) => (props.expanded ? "180deg" : "0deg")});
+  transition: transform 0.18s ease;
+`;
+
+export const PlayerRecordDetails = styled.div`
+  padding-top: 0.65rem;
+  margin-top: 0.65rem;
+  border-top: 1px solid #e2e8f0;
+`;
+
+export const NoRecordText = styled.p`
+  margin: 0;
+  color: #94a3b8;
+  font-size: 0.75rem;
 `;
 
 export const PlayerName = styled.span`
@@ -226,7 +346,7 @@ export const NoPlayer = styled.p`
 export const GameScoreContainer = styled.div`
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.75rem;
   margin-left: auto;
   background-color: white;
   padding: 0.5rem 1rem;
@@ -243,11 +363,12 @@ export const GameScoreContainer = styled.div`
 `;
 
 export const TeamScoreWrapper = styled.div<{ result: "win" | "lose" | "draw" }>`
-  display: flex;
+  display: grid;
+  grid-template-rows: auto auto auto;
+  justify-items: center;
   align-items: center;
-  gap: 0.5rem;
-  min-width: 80px;
-  justify-content: center;
+  gap: 0.2rem;
+  min-width: 112px;
   color: ${(props) => {
     switch (props.result) {
       case "win":
@@ -258,6 +379,26 @@ export const TeamScoreWrapper = styled.div<{ result: "win" | "lose" | "draw" }>`
         return "#4b5563";
     }
   }};
+
+  @media (max-width: 640px) {
+    min-width: 0;
+    flex: 1;
+  }
+`;
+
+export const ScoreTeamName = styled.span`
+  max-width: 150px;
+  color: #0f172a;
+  font-size: 0.9rem;
+  font-weight: 750;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  @media (max-width: 640px) {
+    max-width: 110px;
+    font-size: 0.8rem;
+  }
 `;
 
 export const ScoreValue = styled.span`

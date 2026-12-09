@@ -18,7 +18,6 @@ const PAGE_SIZE = 5;
 const PlayerRecordContainer = styled.div`
   display: flex;
   flex-direction: column;
-  cursor: pointer;
   transition: background-color 0.2s ease;
   border-radius: 4px;
 
@@ -94,6 +93,9 @@ export default function Home() {
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedPlayer, setSelectedPlayer] = useState<PlayerStats | null>(null);
+  const [expandedPlayerRecords, setExpandedPlayerRecords] = useState<Set<string>>(
+    () => new Set()
+  );
   const { selectedGroup, setGroups } = useGroupStore();
   const user = useAuthStore((state) => state.user);
   const [mounted, setMounted] = useState(false);
@@ -128,6 +130,7 @@ export default function Home() {
     pageRef.current = 0;
     isLoadingRef.current = false;
     setGames([]);
+    setExpandedPlayerRecords(new Set());
     setHasMore(false);
     setError(null);
     setLoading(true);
@@ -263,6 +266,22 @@ export default function Home() {
     router.push(`/player/${player.id}`);
   };
 
+  const playerRecordKey = (gameId: number, playerId: number) =>
+    `${gameId}:${playerId}`;
+
+  const togglePlayerRecords = (gameId: number, playerId: number) => {
+    const key = playerRecordKey(gameId, playerId);
+    setExpandedPlayerRecords((current) => {
+      const next = new Set(current);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+  };
+
   const PlayerStatsModal = () => {
     if (!selectedPlayer) return null;
 
@@ -305,32 +324,57 @@ export default function Home() {
           <S.PlayerList>
             {sortedPlayers.map((player) => (
               <S.PlayerItem key={player.id}>
-                <PlayerRecordContainer
-                  onClick={() => handlePlayerClick(player)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      handlePlayerClick(player);
-                    }
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <S.PlayerName>{player.name}</S.PlayerName>
-                    <div
-                      style={{
-                        backgroundColor: "#FEF3C7",
-                        color: "#B45309",
-                        padding: "2px 6px",
-                        borderRadius: "4px",
-                        fontWeight: "600",
-                        fontSize: "0.8rem",
-                      }}
-                    >
-                      {getPlayerScore(game, player.id)}점
-                    </div>
-                  </div>
-                  {renderPlayerLogs(game, player)}
+                <PlayerRecordContainer>
+                  <S.PlayerSummary>
+                    <S.PlayerIdentity>
+                      <S.PlayerLinkButton
+                        type="button"
+                        onClick={() => handlePlayerClick(player)}
+                        aria-label={`${player.name} 선수 상세 보기`}
+                      >
+                        {player.name}
+                      </S.PlayerLinkButton>
+                      {player.participated === false ? (
+                        <S.ParticipationBadge>미출전</S.ParticipationBadge>
+                      ) : (
+                        <S.PlayerScoreBadge>
+                          {getPlayerScore(game, player.id)}점
+                        </S.PlayerScoreBadge>
+                      )}
+                    </S.PlayerIdentity>
+                    {player.participated !== false && (
+                      <S.PlayerRecordToggle
+                        type="button"
+                        onClick={() => togglePlayerRecords(game.id, player.id)}
+                        aria-expanded={expandedPlayerRecords.has(
+                          playerRecordKey(game.id, player.id)
+                        )}
+                        aria-controls={`player-record-${game.id}-${player.id}`}
+                      >
+                        기록 {expandedPlayerRecords.has(playerRecordKey(game.id, player.id)) ? "접기" : "보기"}
+                        <S.ToggleChevron
+                          expanded={expandedPlayerRecords.has(
+                            playerRecordKey(game.id, player.id)
+                          )}
+                          aria-hidden="true"
+                        >
+                          ▾
+                        </S.ToggleChevron>
+                      </S.PlayerRecordToggle>
+                    )}
+                  </S.PlayerSummary>
+                  {player.participated !== false &&
+                    expandedPlayerRecords.has(playerRecordKey(game.id, player.id)) && (
+                      <S.PlayerRecordDetails
+                        id={`player-record-${game.id}-${player.id}`}
+                      >
+                        {getPlayerLogSummary(game, player.id).length > 0 ? (
+                          renderPlayerLogs(game, player)
+                        ) : (
+                          <S.NoRecordText>입력된 기록이 없습니다.</S.NoRecordText>
+                        )}
+                      </S.PlayerRecordDetails>
+                    )}
                 </PlayerRecordContainer>
               </S.PlayerItem>
             ))}
@@ -366,16 +410,26 @@ export default function Home() {
   const renderGameScore = (game: Game) => {
     const { homeScore, awayScore, homeResult, awayResult } = calculateGameScore(game);
 
+    const resultLabel = (result: "win" | "lose" | "draw") => {
+      if (game.status === "READY") return "경기 전";
+      if (game.status === "IN_PROGRESS") {
+        return result === "win" ? "리드" : result === "lose" ? "열세" : "동점";
+      }
+      return result === "win" ? "승" : result === "lose" ? "패" : "무";
+    };
+
     return (
       <S.GameScoreContainer>
         <S.TeamScoreWrapper result={homeResult}>
+          <S.ScoreTeamName title={game.homeTeamName}>{game.homeTeamName}</S.ScoreTeamName>
           <S.ScoreValue>{homeScore}</S.ScoreValue>
-          <S.ResultText result={homeResult}>{homeResult === "win" ? "승리" : homeResult === "lose" ? "패배" : "무승부"}</S.ResultText>
+          <S.ResultText result={homeResult}>{resultLabel(homeResult)}</S.ResultText>
         </S.TeamScoreWrapper>
-        <S.VsText>VS</S.VsText>
+        <S.VsText>:</S.VsText>
         <S.TeamScoreWrapper result={awayResult}>
+          <S.ScoreTeamName title={game.awayTeamName}>{game.awayTeamName}</S.ScoreTeamName>
           <S.ScoreValue>{awayScore}</S.ScoreValue>
-          <S.ResultText result={awayResult}>{awayResult === "win" ? "승리" : awayResult === "lose" ? "패배" : "무승부"}</S.ResultText>
+          <S.ResultText result={awayResult}>{resultLabel(awayResult)}</S.ResultText>
         </S.TeamScoreWrapper>
       </S.GameScoreContainer>
     );
@@ -435,7 +489,16 @@ export default function Home() {
               <S.GameHeaderContent>
                 <S.GameInfo>
                   <S.TitleContainer>
-                    <S.GameTitle>{`${game.homeTeamName} vs ${game.awayTeamName}`}{game.status === 'IN_PROGRESS' && ' (진행중)'}</S.GameTitle>
+                    <S.GameMetaRow>
+                      <S.GameTitle>경기 결과</S.GameTitle>
+                      <S.GameStatus status={game.status}>
+                        {game.status === "IN_PROGRESS"
+                          ? "진행 중"
+                          : game.status === "FINISHED"
+                            ? "종료"
+                            : "경기 전"}
+                      </S.GameStatus>
+                    </S.GameMetaRow>
                     <S.GameDate>
                       {new Date(game.date).toLocaleDateString("ko-KR", {
                         year: "numeric",

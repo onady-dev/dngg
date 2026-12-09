@@ -88,7 +88,11 @@ export class GameService {
         homeTeamName: game.homeTeamName,
         awayTeamName: game.awayTeamName,
         homePlayers: gamePlayers
-          .filter((player) => player.team === 'home' && player.active !== false)
+          .filter(
+            (player) =>
+              player.team === 'home' &&
+              (player.active !== false || player.participated === true),
+          )
           .flatMap((player) =>
             player.player
               ? [
@@ -104,7 +108,11 @@ export class GameService {
               : [],
           ),
         awayPlayers: gamePlayers
-          .filter((player) => player.team === 'away' && player.active !== false)
+          .filter(
+            (player) =>
+              player.team === 'away' &&
+              (player.active !== false || player.participated === true),
+          )
           .flatMap((player) =>
             player.player
               ? [

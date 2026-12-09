@@ -126,6 +126,41 @@ describe('GameService.getGames 응답 매핑', () => {
     expect(result.games[1].logs).toEqual([{ id: 202, gameId: 2 }]);
   });
 
+  test('팀에서 빠진 선수도 실제 출전했다면 기록과 점수 계산을 위해 응답에 유지한다', async () => {
+    const { service } = createService({
+      games: [makeGame({ id: 1 })],
+      players: [
+        {
+          gameId: 1,
+          playerId: 11,
+          team: 'home',
+          active: false,
+          participated: true,
+          player: { id: 11, name: 'participant' },
+        },
+        {
+          gameId: 1,
+          playerId: 12,
+          team: 'home',
+          active: false,
+          participated: false,
+          player: { id: 12, name: 'unused roster player' },
+        },
+      ],
+    });
+
+    const result = await service.getGames(GROUP_ID);
+
+    expect(result.games[0].homePlayers).toEqual([
+      {
+        id: 11,
+        name: 'participant',
+        team: 'home',
+        participated: true,
+      },
+    ]);
+  });
+
   test('options(from/to 포함)가 gameRepository.findByGroupId에 그대로 전달된다', async () => {
     const { service, findByGroupId } = createService({ games: [] });
     const options = {
