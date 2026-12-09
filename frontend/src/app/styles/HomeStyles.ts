@@ -288,17 +288,19 @@ export const ParticipationBadge = styled.span`
   font-weight: 700;
 `;
 
-export const PlayerRecordToggle = styled.button`
-  display: inline-flex;
+export const GameRecordToggle = styled.button`
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.3rem;
-  flex: 0 0 auto;
-  padding: 0.3rem 0.45rem;
-  border: 0;
+  width: 100%;
+  margin-top: 0.75rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid #e2e8f0;
   border-radius: 0.375rem;
-  background: transparent;
+  background: white;
   color: #64748b;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 650;
   cursor: pointer;
 
@@ -319,12 +321,6 @@ export const PlayerRecordDetails = styled.div`
   padding-top: 0.65rem;
   margin-top: 0.65rem;
   border-top: 1px solid #e2e8f0;
-`;
-
-export const NoRecordText = styled.p`
-  margin: 0;
-  color: #94a3b8;
-  font-size: 0.75rem;
 `;
 
 export const PlayerName = styled.span`

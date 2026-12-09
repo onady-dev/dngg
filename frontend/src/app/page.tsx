@@ -93,7 +93,7 @@ export default function Home() {
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedPlayer, setSelectedPlayer] = useState<PlayerStats | null>(null);
-  const [expandedPlayerRecords, setExpandedPlayerRecords] = useState<Set<string>>(
+  const [expandedGames, setExpandedGames] = useState<Set<number>>(
     () => new Set()
   );
   const { selectedGroup, setGroups } = useGroupStore();
@@ -130,7 +130,7 @@ export default function Home() {
     pageRef.current = 0;
     isLoadingRef.current = false;
     setGames([]);
-    setExpandedPlayerRecords(new Set());
+    setExpandedGames(new Set());
     setHasMore(false);
     setError(null);
     setLoading(true);
@@ -266,17 +266,13 @@ export default function Home() {
     router.push(`/player/${player.id}`);
   };
 
-  const playerRecordKey = (gameId: number, playerId: number) =>
-    `${gameId}:${playerId}`;
-
-  const togglePlayerRecords = (gameId: number, playerId: number) => {
-    const key = playerRecordKey(gameId, playerId);
-    setExpandedPlayerRecords((current) => {
+  const toggleGameRecords = (gameId: number) => {
+    setExpandedGames((current) => {
       const next = new Set(current);
-      if (next.has(key)) {
-        next.delete(key);
+      if (next.has(gameId)) {
+        next.delete(gameId);
       } else {
-        next.add(key);
+        next.add(gameId);
       }
       return next;
     });
@@ -342,37 +338,11 @@ export default function Home() {
                         </S.PlayerScoreBadge>
                       )}
                     </S.PlayerIdentity>
-                    {player.participated !== false && (
-                      <S.PlayerRecordToggle
-                        type="button"
-                        onClick={() => togglePlayerRecords(game.id, player.id)}
-                        aria-expanded={expandedPlayerRecords.has(
-                          playerRecordKey(game.id, player.id)
-                        )}
-                        aria-controls={`player-record-${game.id}-${player.id}`}
-                      >
-                        기록 {expandedPlayerRecords.has(playerRecordKey(game.id, player.id)) ? "접기" : "보기"}
-                        <S.ToggleChevron
-                          expanded={expandedPlayerRecords.has(
-                            playerRecordKey(game.id, player.id)
-                          )}
-                          aria-hidden="true"
-                        >
-                          ▾
-                        </S.ToggleChevron>
-                      </S.PlayerRecordToggle>
-                    )}
                   </S.PlayerSummary>
                   {player.participated !== false &&
-                    expandedPlayerRecords.has(playerRecordKey(game.id, player.id)) && (
-                      <S.PlayerRecordDetails
-                        id={`player-record-${game.id}-${player.id}`}
-                      >
-                        {getPlayerLogSummary(game, player.id).length > 0 ? (
-                          renderPlayerLogs(game, player)
-                        ) : (
-                          <S.NoRecordText>입력된 기록이 없습니다.</S.NoRecordText>
-                        )}
+                    getPlayerLogSummary(game, player.id).length > 0 && (
+                      <S.PlayerRecordDetails>
+                        {renderPlayerLogs(game, player)}
                       </S.PlayerRecordDetails>
                     )}
                 </PlayerRecordContainer>
@@ -510,13 +480,26 @@ export default function Home() {
                   {renderGameScore(game)}
                 </S.GameInfo>
               </S.GameHeaderContent>
+              <S.GameRecordToggle
+                type="button"
+                onClick={() => toggleGameRecords(game.id)}
+                aria-expanded={expandedGames.has(game.id)}
+                aria-controls={`game-records-${game.id}`}
+              >
+                선수 기록 {expandedGames.has(game.id) ? "접기" : "펼치기"}
+                <S.ToggleChevron expanded={expandedGames.has(game.id)} aria-hidden="true">
+                  ▾
+                </S.ToggleChevron>
+              </S.GameRecordToggle>
             </S.GameHeader>
-            <S.GameContent>
-              <S.GameGrid>
-                {renderTeamPlayers(game, "home")}
-                {renderTeamPlayers(game, "away")}
-              </S.GameGrid>
-            </S.GameContent>
+            {expandedGames.has(game.id) && (
+              <S.GameContent id={`game-records-${game.id}`}>
+                <S.GameGrid>
+                  {renderTeamPlayers(game, "home")}
+                  {renderTeamPlayers(game, "away")}
+                </S.GameGrid>
+              </S.GameContent>
+            )}
           </S.GameCard>
         ))}
         {games.length === 0 && (
