@@ -116,3 +116,40 @@ describe('RankingsRepository.aggregateRankings', () => {
     });
   });
 });
+
+describe('RankingsRepository 승점 집계', () => {
+  test('경기·팀별 스코어는 완료 경기만, 하드 삭제 선수 로그를 빼고 합산한다', async () => {
+    const { repository, qb } = createRepository();
+    qb.getRawMany.mockResolvedValue([
+      { gameId: '10', team: 'home', score: '12' },
+    ]);
+
+    const rows = await repository.aggregateMatchScores({
+      groupId: 1,
+      seasonId: 4,
+    });
+
+    expect(qb.withDeleted).toHaveBeenCalled();
+    expect(qb.innerJoin).toHaveBeenCalledWith('log.player', 'player');
+    expect(qb.andWhere).toHaveBeenCalledWith("game.status = 'FINISHED'");
+    expect(qb.andWhere).toHaveBeenCalledWith('game.seasonId = :seasonId', {
+      seasonId: 4,
+    });
+    expect(rows).toEqual([{ gameId: 10, team: 'home', score: 12 }]);
+  });
+
+  test('gameIds를 주면 해당 경기로 좁히고, 빈 배열이면 쿼리하지 않는다', async () => {
+    const { repository, qb } = createRepository();
+
+    await repository.findMatchParticipants({ groupId: 1, gameIds: [3, 4] });
+    expect(qb.andWhere).toHaveBeenCalledWith('log.gameId IN (:...gameIds)', {
+      gameIds: [3, 4],
+    });
+
+    qb.getRawMany.mockClear();
+    expect(
+      await repository.findMatchParticipants({ groupId: 1, gameIds: [] }),
+    ).toEqual([]);
+    expect(qb.getRawMany).not.toHaveBeenCalled();
+  });
+});

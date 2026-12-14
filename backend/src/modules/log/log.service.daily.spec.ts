@@ -20,6 +20,8 @@ const createService = ({
   gameLogs = [] as any[],
   dates = [] as string[],
   inGamePlayers = [] as any[],
+  matchScores = [] as any[],
+  matchParticipants = [] as any[],
 } = {}) => {
   const logRepository = {
     findByDaily: jest.fn().mockResolvedValue(dailyLogs),
@@ -32,16 +34,64 @@ const createService = ({
   const dataSource = {
     getRepository: jest.fn().mockReturnValue(inGamePlayerRepository),
   };
+  const rankingsRepository = {
+    aggregateMatchScores: jest.fn().mockResolvedValue(matchScores),
+    findMatchParticipants: jest.fn().mockResolvedValue(matchParticipants),
+  };
   const service = new LogService(
     logRepository as any,
     {} as any,
     dataSource as any,
-    {} as any,
+    rankingsRepository as any,
   );
-  return { service, logRepository, inGamePlayerRepository };
+  return { service, logRepository, inGamePlayerRepository, rankingsRepository };
 };
 
 describe('LogService.getLogByDaily', () => {
+  test('그날 로그가 있는 경기의 결과로 선수별 승점을 계산한다', async () => {
+    const { service, rankingsRepository } = createService({
+      dailyLogs: [
+        makeLog({ id: 1, gameId: 10 }),
+        makeLog({ id: 2, gameId: 11 }),
+        makeLog({
+          id: 3,
+          gameId: 10,
+          playerId: 101,
+          player: { id: 101, name: '임꺽정', backnumber: '9' },
+        }),
+      ],
+      matchScores: [
+        { gameId: 10, team: 'home', score: 4 },
+        { gameId: 10, team: 'away', score: 2 },
+        { gameId: 11, team: 'home', score: 3 },
+        { gameId: 11, team: 'away', score: 3 },
+      ],
+      matchParticipants: [
+        { gameId: 10, playerId: 100, team: 'home' },
+        { gameId: 11, playerId: 100, team: 'home' },
+        { gameId: 10, playerId: 101, team: 'away' },
+      ],
+    });
+
+    const result = await service.getLogByDaily('2026-07-18', 5);
+
+    expect(rankingsRepository.aggregateMatchScores).toHaveBeenCalledWith({
+      groupId: 5,
+      gameIds: [10, 11],
+    });
+    const byId = new Map(result.map((p: any) => [p.id, p]));
+    expect(byId.get(100).matchPoints).toBe(5); // 승 3 + 무 2
+    expect(byId.get(101).matchPoints).toBe(1); // 패 1
+  });
+
+  test('완료 경기 결과가 없으면 승점은 0이다', async () => {
+    const { service } = createService({ dailyLogs: [makeLog()] });
+
+    const [player] = await service.getLogByDaily('2026-07-18', 5);
+
+    expect(player.matchPoints).toBe(0);
+  });
+
   test('date와 groupId를 리포지토리에 그대로 전달한다', async () => {
     const { service, logRepository } = createService();
 

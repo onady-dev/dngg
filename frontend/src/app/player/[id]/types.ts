@@ -71,6 +71,9 @@ export interface PlayerTeamImpact {
   finishedGames: number;
   hasData: boolean;
   record: { wins: number; draws: number; losses: number };
+  // 승점(승 3 · 무 2 · 패 1). 구버전 백엔드 응답에는 없을 수 있다.
+  matchPoints?: number;
+  matchPointsPerGame?: number;
   winRate: number | null;
   recentForm: GameResultLetter[];
   streak: {

@@ -14,6 +14,7 @@ import { RankingsRepository } from 'src/repository/rankings.repository';
 import { computeRankings } from './rankings.util';
 import { RankingsResponse } from './rankings.types';
 import { computeEfficiency } from 'src/common/efficiency';
+import { aggregateMatchRecords } from 'src/common/match-points';
 
 @Injectable()
 export class LogService {
@@ -48,6 +49,7 @@ export class LogService {
         backnumber: Number(log.player.backnumber),
         totalScore: (getPlayerMap?.totalScore || 0) + log.logitem.value,
         efficiency: 0,
+        matchPoints: 0,
         logItem: {
           ...getPlayerMap?.logItem,
           [log.logitemId]: {
@@ -60,8 +62,20 @@ export class LogService {
         },
       });
     });
+    // 승점: 이 날짜 로그가 있는 경기 중 완료된 경기만, 경기 전체 스코어로 판정한다.
+    const gameIds = Array.from(
+      new Set((logs ?? []).map((log: any) => Number(log.gameId))),
+    );
+    const matchFilter = { groupId: Number(groupId), gameIds };
+    const [scores, participants] = await Promise.all([
+      this.rankingsRepository.aggregateMatchScores(matchFilter),
+      this.rankingsRepository.findMatchParticipants(matchFilter),
+    ]);
+    const matchRecords = aggregateMatchRecords(scores, participants);
+
     return Array.from(playerMap.values()).map((player) => ({
       ...player,
+      matchPoints: matchRecords.get(player.id)?.points ?? 0,
       efficiency: computeEfficiency(
         Object.values(player.logItem).map((item) => ({
           name: item.name,
@@ -146,11 +160,19 @@ export class LogService {
     groupId: number,
     seasonId?: number,
   ): Promise<RankingsResponse> {
-    const [rows, gamesPlayed] = await Promise.all([
-      this.rankingsRepository.aggregateRankings(groupId, seasonId),
-      this.rankingsRepository.aggregateLoggedGamesPlayed(groupId, seasonId),
-    ]);
-    return computeRankings({ rows, gamesPlayed });
+    const matchFilter = { groupId, seasonId };
+    const [rows, gamesPlayed, matchScores, matchParticipants] =
+      await Promise.all([
+        this.rankingsRepository.aggregateRankings(groupId, seasonId),
+        this.rankingsRepository.aggregateLoggedGamesPlayed(groupId, seasonId),
+        this.rankingsRepository.aggregateMatchScores(matchFilter),
+        this.rankingsRepository.findMatchParticipants(matchFilter),
+      ]);
+    return computeRankings({
+      rows,
+      gamesPlayed,
+      matchRecords: aggregateMatchRecords(matchScores, matchParticipants),
+    });
   }
 
   async createLog(log: PostLogRequestDto, userGroupId: number) {

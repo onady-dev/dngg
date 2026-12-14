@@ -1,8 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, SelectQueryBuilder } from 'typeorm';
 import { Log } from 'src/entities/Log.entity';
+import { InGamePlayer } from 'src/entities/InGamePlayer.entity';
 import { RankingAggRow } from 'src/modules/log/rankings.types';
+import { MatchParticipant, MatchTeamScore } from 'src/common/match-points';
+
+// 승점 집계 범위. gameIds를 주면 해당 경기로 좁힌다(daily).
+export interface MatchFilter {
+  groupId: number;
+  seasonId?: number | null;
+  gameIds?: number[];
+}
 
 @Injectable()
 export class RankingsRepository {
@@ -86,5 +95,81 @@ export class RankingsRepository {
       playerId: Number(row.playerId),
       gamesPlayed: Number(row.gamesPlayed),
     }));
+  }
+
+  // 승점용: 완료 경기의 (경기 x 팀) 스코어. 다른 화면과 같이 logitem.value 합으로 계산하고,
+  // 소프트 삭제 선수 로그는 포함·하드 삭제(player null) 로그는 제외한다.
+  async aggregateMatchScores(filter: MatchFilter): Promise<MatchTeamScore[]> {
+    if (filter.gameIds && filter.gameIds.length === 0) return [];
+    const query = this.logRepository
+      .createQueryBuilder('log')
+      .withDeleted()
+      .innerJoin('log.logitem', 'logitem')
+      .innerJoin('log.game', 'game')
+      .innerJoin('log.player', 'player')
+      .innerJoin(
+        InGamePlayer,
+        'igp',
+        'igp.gameId = log.gameId AND igp.playerId = log.playerId',
+      )
+      .select('log.gameId', 'gameId')
+      .addSelect('igp.team', 'team')
+      .addSelect('SUM(logitem.value)', 'score');
+    this.applyMatchFilter(query, filter);
+    const rows = await query
+      .groupBy('log.gameId')
+      .addGroupBy('igp.team')
+      .getRawMany();
+    return rows.map((r) => ({
+      gameId: Number(r.gameId),
+      team: r.team,
+      score: Number(r.score),
+    }));
+  }
+
+  // 승점용: 완료 경기에 실제 로그를 남긴 선수와 소속 팀
+  async findMatchParticipants(
+    filter: MatchFilter,
+  ): Promise<MatchParticipant[]> {
+    if (filter.gameIds && filter.gameIds.length === 0) return [];
+    const query = this.logRepository
+      .createQueryBuilder('log')
+      .innerJoin('log.game', 'game')
+      .innerJoin(
+        InGamePlayer,
+        'igp',
+        'igp.gameId = log.gameId AND igp.playerId = log.playerId',
+      )
+      .select('log.gameId', 'gameId')
+      .addSelect('log.playerId', 'playerId')
+      .addSelect('igp.team', 'team');
+    this.applyMatchFilter(query, filter);
+    const rows = await query
+      .groupBy('log.gameId')
+      .addGroupBy('log.playerId')
+      .addGroupBy('igp.team')
+      .getRawMany();
+    return rows.map((r) => ({
+      gameId: Number(r.gameId),
+      playerId: Number(r.playerId),
+      team: r.team,
+    }));
+  }
+
+  private applyMatchFilter(
+    query: SelectQueryBuilder<Log>,
+    { groupId, seasonId, gameIds }: MatchFilter,
+  ) {
+    query
+      .where('log.groupId = :groupId', { groupId: Number(groupId) })
+      .andWhere("game.status = 'FINISHED'");
+    if (seasonId !== undefined && seasonId !== null) {
+      query.andWhere('game.seasonId = :seasonId', {
+        seasonId: Number(seasonId),
+      });
+    }
+    if (gameIds) {
+      query.andWhere('log.gameId IN (:...gameIds)', { gameIds });
+    }
   }
 }

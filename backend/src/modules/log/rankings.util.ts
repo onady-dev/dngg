@@ -10,12 +10,15 @@ import {
   isScoringStat,
   roundEfficiency,
 } from 'src/common/efficiency';
+import { MatchRecord } from 'src/common/match-points';
 
 // 득점 종합 항목의 가상 id (실제 logitem이 아니다)
 const SCORING_ITEM_ID = -1;
 const SCORING_ITEM_NAME = '득점';
 const EFFICIENCY_ITEM_ID = -2;
 const EFFICIENCY_ITEM_NAME = '공헌도(EFF)';
+const MATCH_POINTS_ITEM_ID = -3;
+const MATCH_POINTS_ITEM_NAME = '승점';
 
 // 랭킹 목록에 노출하지 않는 항목. 득점 종합에는 포함된다.
 const isHiddenItem = (name: string) => name.includes('자유투');
@@ -26,10 +29,12 @@ const perGame = (total: number, gamesPlayed: number) =>
 interface ComputeInput {
   rows: RankingAggRow[];
   gamesPlayed: RankingGamesPlayed[];
+  // 선수별 승·무·패/승점 (완료 경기 기준). 없으면 승점 항목을 만들지 않는다.
+  matchRecords?: Map<number, MatchRecord>;
 }
 
 export function computeRankings(input: ComputeInput): RankingsResponse {
-  const { rows, gamesPlayed } = input;
+  const { rows, gamesPlayed, matchRecords } = input;
 
   const gamesByPlayer = new Map<number, number>();
   gamesPlayed.forEach((g) => gamesByPlayer.set(g.playerId, g.gamesPlayed));
@@ -122,33 +127,61 @@ export function computeRankings(input: ComputeInput): RankingsResponse {
     });
   });
 
-  return {
-    rankings: hasScore
+  // 승점 — 출전 경기(실제 로그가 있는 완료 경기)의 승 3 · 무 2 · 패 1
+  const matchPointPlayers: RankingPlayer[] = [];
+  matchRecords?.forEach((record, playerId) => {
+    const first = rowsByPlayer.get(playerId)?.[0];
+    if (!first || record.games === 0) return; // 하드 삭제 선수 등 이름을 알 수 없는 경우
+    matchPointPlayers.push({
+      playerId,
+      playerName: first.playerName,
+      number: first.backnumber,
+      totalCount: record.points,
+      avgPerGame: roundEfficiency(record.points / record.games),
+      gamesPlayed: record.games,
+    });
+  });
+
+  const efficiencyItem: RankingItem[] =
+    efficiencyPlayers.length > 0
       ? [
-          {
-            id: SCORING_ITEM_ID,
-            name: SCORING_ITEM_NAME,
-            value: 1,
-            players: scoringPlayers,
-          },
           {
             id: EFFICIENCY_ITEM_ID,
             name: EFFICIENCY_ITEM_NAME,
             value: 1,
             players: efficiencyPlayers,
           },
-          ...rankings,
         ]
-      : efficiencyPlayers.length > 0
-        ? [
-            {
-              id: EFFICIENCY_ITEM_ID,
-              name: EFFICIENCY_ITEM_NAME,
-              value: 1,
-              players: efficiencyPlayers,
-            },
-            ...rankings,
-          ]
-        : rankings,
+      : [];
+  const matchPointsItem: RankingItem[] =
+    matchPointPlayers.length > 0
+      ? [
+          {
+            id: MATCH_POINTS_ITEM_ID,
+            name: MATCH_POINTS_ITEM_NAME,
+            value: 1,
+            players: matchPointPlayers,
+          },
+        ]
+      : [];
+  const scoringItem: RankingItem[] = hasScore
+    ? [
+        {
+          id: SCORING_ITEM_ID,
+          name: SCORING_ITEM_NAME,
+          value: 1,
+          players: scoringPlayers,
+        },
+      ]
+    : [];
+
+  return {
+    // 카드 순서: 승점 → 공헌도(EFF) → 득점 → 기록 항목들
+    rankings: [
+      ...matchPointsItem,
+      ...efficiencyItem,
+      ...scoringItem,
+      ...rankings,
+    ],
   };
 }

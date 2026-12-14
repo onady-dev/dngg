@@ -5,7 +5,7 @@ import Link from 'next/link';
 import styled from 'styled-components';
 import { LogItemDef, PlayerRecord } from '../types';
 
-type SortKey = 'total' | 'efficiency' | number; // number = logitemId
+type SortKey = 'total' | 'efficiency' | 'matchPoints' | number; // number = logitemId
 
 interface SortState {
   key: SortKey;
@@ -21,31 +21,33 @@ interface Props {
 const MEDALS = ['🥇', '🥈', '🥉'];
 const RANK_COL_WIDTH = '3rem';
 
+// 기본 정렬·순위 기준: 승점 → 공헌도(EFF) → 득점, 모두 내림차순
+const compareByRank = (a: PlayerRecord, b: PlayerRecord) =>
+  (b.matchPoints ?? 0) - (a.matchPoints ?? 0) ||
+  b.efficiency - a.efficiency ||
+  b.totalScore - a.totalScore;
+
 const RecordsTable = ({ records, logItems, loading }: Props) => {
   const [sort, setSort] = useState<SortState | null>(null);
 
-  // 순위는 정렬 상태와 무관하게 공헌도 내림차순 기준 공동 순위(1-2-2-4)로 고정
+  // 순위는 정렬 상태와 무관하게 승점 → 공헌도(EFF) → 득점 내림차순으로 고정한다.
+  // 세 값이 모두 같으면 공동 순위(1-2-2-4).
   const rankById = useMemo(() => {
-    const byEfficiency = [...records].sort(
-      (a, b) => b.efficiency - a.efficiency,
-    );
+    const ranked = [...records].sort(compareByRank);
     const map = new Map<number, number>();
-    let prevEfficiency: number | null = null;
+    let prev: PlayerRecord | null = null;
     let prevRank = 0;
-    byEfficiency.forEach((record, i) => {
-      const rank =
-        record.efficiency === prevEfficiency ? prevRank : i + 1;
+    ranked.forEach((record, i) => {
+      const rank = prev && compareByRank(prev, record) === 0 ? prevRank : i + 1;
       map.set(record.id, rank);
-      prevEfficiency = record.efficiency;
+      prev = record;
       prevRank = rank;
     });
     return map;
   }, [records]);
 
   const sorted = useMemo(() => {
-    const base = [...records].sort(
-      (a, b) => b.efficiency - a.efficiency,
-    );
+    const base = [...records].sort(compareByRank);
     if (!sort) {
       return base;
     }
@@ -56,7 +58,9 @@ const RecordsTable = ({ records, logItems, loading }: Props) => {
         ? a.totalScore - b.totalScore
         : sort.key === 'efficiency'
           ? a.efficiency - b.efficiency
-          : count(a, sort.key as number) - count(b, sort.key as number);
+          : sort.key === 'matchPoints'
+            ? (a.matchPoints ?? 0) - (b.matchPoints ?? 0)
+            : count(a, sort.key as number) - count(b, sort.key as number);
     base.sort((a, b) =>
       sort.direction === 'desc' ? compare(b, a) : compare(a, b),
     );
@@ -67,7 +71,7 @@ const RecordsTable = ({ records, logItems, loading }: Props) => {
     setSort((prev) => {
       if (!prev || prev.key !== key) return { key, direction: 'desc' };
       if (prev.direction === 'desc') return { key, direction: 'asc' };
-      return null; // 기본 정렬(득점순)로 복귀
+      return null; // 기본 정렬(승점순)로 복귀
     });
   };
 
@@ -90,6 +94,9 @@ const RecordsTable = ({ records, logItems, loading }: Props) => {
           <tr>
             <Th isRank>#</Th>
             <Th isFirst>선수</Th>
+            <Th clickable onClick={() => toggleSort('matchPoints')}>
+              승점{sortIndicator('matchPoints')}
+            </Th>
             <Th clickable onClick={() => toggleSort('efficiency')}>
               공헌도(EFF){sortIndicator('efficiency')}
             </Th>
@@ -117,6 +124,14 @@ const RecordsTable = ({ records, logItems, loading }: Props) => {
                   <PlayerLink href={`/player/${record.id}`}>
                     {record.name}
                   </PlayerLink>
+                </Td>
+                <Td topThree={topThree}>
+                  <StatValue
+                    isPositive
+                    isNeutral={!record.matchPoints}
+                  >
+                    {record.matchPoints ? `${record.matchPoints}점` : '-'}
+                  </StatValue>
                 </Td>
                 <Td topThree={topThree}>
                   <StatValue

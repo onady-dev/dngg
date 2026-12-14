@@ -46,9 +46,16 @@ export interface PlayerTeamImpact {
   finishedGames: number;
   hasData: boolean;
   record: { wins: number; draws: number; losses: number };
+  // 승 3 · 무 2 · 패 1
+  matchPoints: number;
+  matchPointsPerGame: number;
   winRate: number | null;
   recentForm: ('W' | 'D' | 'L')[];
-  streak: { current: number; currentType: 'W' | 'D' | 'L' | null; best: number };
+  streak: {
+    current: number;
+    currentType: 'W' | 'D' | 'L' | null;
+    best: number;
+  };
   avgTeamScore: number;
   avgOpponentScore: number;
   avgMargin: number;

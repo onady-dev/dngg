@@ -8,6 +8,8 @@ export type Player = {
   backnumber: number;
   totalScore: number;
   efficiency: number;
+  // 이 날짜에 완료된 출전 경기의 승점 (승 3 · 무 2 · 패 1)
+  matchPoints: number;
   logItem: LogItem;
 };
 

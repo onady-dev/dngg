@@ -43,7 +43,8 @@ const formatRankingValue = (
   const formattedValue =
     isAverage || ranking.name === EFFICIENCY_NAME ? value.toFixed(1) : value;
   if (ranking.name === EFFICIENCY_NAME) return formattedValue;
-  return `${formattedValue}${ranking.name === "득점" ? "점" : "회"}`;
+  const unit = ranking.name === "득점" || ranking.name === "승점" ? "점" : "회";
+  return `${formattedValue}${unit}`;
 };
 
 export default function Rankings() {

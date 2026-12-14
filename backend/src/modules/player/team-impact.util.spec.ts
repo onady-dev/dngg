@@ -330,6 +330,8 @@ describe('computeTeamImpact', () => {
     expect(out.hasData).toBe(true);
     expect(out.record).toEqual({ wins: 2, draws: 0, losses: 1 });
     expect(out.winRate).toBe(67);
+    expect(out.matchPoints).toBe(7); // 승 3 x 2 + 패 1
+    expect(out.matchPointsPerGame).toBe(2.3);
     expect(out.bestTeammates).toHaveLength(1);
     expect(out.bestTeammates[0]).toMatchObject({
       playerId: 10,

@@ -14,6 +14,46 @@ const row = (over: Partial<RankingAggRow>): RankingAggRow => ({
 });
 
 describe('computeRankings', () => {
+  test('승점 항목을 맨 앞에 만들고 경기당 평균을 계산한다', () => {
+    const result = computeRankings({
+      rows: [
+        row({}),
+        row({ playerId: 2, playerName: '선수2', count: 1, valueSum: 3 }),
+      ],
+      gamesPlayed: [
+        { playerId: 1, gamesPlayed: 3 },
+        { playerId: 2, gamesPlayed: 1 },
+      ],
+      matchRecords: new Map([
+        [1, { games: 3, wins: 1, draws: 1, losses: 1, points: 6 }],
+        [2, { games: 1, wins: 0, draws: 0, losses: 1, points: 1 }],
+        // 이름을 알 수 없는 선수(하드 삭제)는 제외
+        [9, { games: 1, wins: 1, draws: 0, losses: 0, points: 3 }],
+      ]),
+    });
+
+    expect(result.rankings.map((r) => r.name).slice(0, 3)).toEqual([
+      '승점',
+      '공헌도(EFF)',
+      '득점',
+    ]);
+    const points = result.rankings.find((r) => r.name === '승점')!;
+    expect(points.id).toBe(-3);
+    expect(points.players).toHaveLength(2);
+    expect(points.players.find((p) => p.playerId === 1)).toMatchObject({
+      totalCount: 6,
+      avgPerGame: 2,
+      gamesPlayed: 3,
+      playerName: '선수1',
+    });
+  });
+
+  test('승점 집계가 없으면 승점 항목을 만들지 않는다', () => {
+    const result = computeRankings({ rows: [row({})], gamesPlayed: [] });
+
+    expect(result.rankings.some((r) => r.name === '승점')).toBe(false);
+  });
+
   test('기록 항목별로 선수 집계를 만든다', () => {
     const result = computeRankings({
       rows: [
@@ -99,14 +139,14 @@ describe('computeRankings', () => {
     expect(p1.avgPerGame).toBe(6);
   });
 
-  test('득점 종합을 목록 맨 앞에 넣는다', () => {
+  test('승점 집계가 없으면 공헌도, 득점 종합 순으로 맨 앞에 넣는다', () => {
     const result = computeRankings({
       rows: [row({})],
       gamesPlayed: [{ playerId: 1, gamesPlayed: 2 }],
     });
 
-    expect(result.rankings[0].name).toBe('득점');
-    expect(result.rankings[1].name).toBe('공헌도(EFF)');
+    expect(result.rankings[0].name).toBe('공헌도(EFF)');
+    expect(result.rankings[1].name).toBe('득점');
   });
 
   test('공헌도는 가중 EFF 총합과 로그가 있는 완료 경기당 평균을 계산한다', () => {

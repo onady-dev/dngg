@@ -16,13 +16,18 @@ import {
   isScoringStat,
   isStealStat,
 } from 'src/common/efficiency';
+import {
+  computeMatchPoints,
+  matchResult,
+  MatchResult,
+} from 'src/common/match-points';
 
 export const CLOSE_MARGIN = 5;
 export const RECENT_FORM_LIMIT = 10;
 export const MIN_CHEMISTRY_GAMES = 3;
 export const MAX_CHEMISTRY = 3;
 
-export type Result = 'W' | 'D' | 'L';
+export type Result = MatchResult;
 
 export interface GameResult {
   gameId: number;
@@ -67,7 +72,7 @@ export function buildGameResults(
     const myScore = scoreByGameTeam.get(`${g.gameId}:${g.team}`) ?? 0;
     const oppScore = scoreByGameTeam.get(`${g.gameId}:${oppTeam}`) ?? 0;
     const margin = myScore - oppScore;
-    const result: Result = margin > 0 ? 'W' : margin < 0 ? 'L' : 'D';
+    const result: Result = matchResult(myScore, oppScore);
     return {
       gameId: g.gameId,
       team: g.team,
@@ -327,6 +332,7 @@ export function computeTeamImpact(input: {
   const finishedGames = results.length;
   const record = computeRecord(results);
   const averages = computeAverages(results);
+  const matchPoints = computeMatchPoints(record);
 
   return {
     playerId: targetPlayerId,
@@ -334,6 +340,9 @@ export function computeTeamImpact(input: {
     finishedGames,
     hasData: finishedGames > 0,
     record,
+    matchPoints,
+    matchPointsPerGame:
+      finishedGames > 0 ? round1(matchPoints / finishedGames) : 0,
     winRate:
       finishedGames > 0
         ? Math.round((record.wins / finishedGames) * 100)

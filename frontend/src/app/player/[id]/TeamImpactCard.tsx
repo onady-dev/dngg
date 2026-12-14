@@ -104,6 +104,13 @@ export default function TeamImpactCard({ impact }: Props) {
               {" · "}
               <span className="l">{record.losses}패</span>
             </S.RecordLine>
+            {impact.matchPoints !== undefined && (
+              <S.StreakText>
+                승점 <strong>{impact.matchPoints}점</strong>
+                {impact.matchPointsPerGame !== undefined &&
+                  ` · 경기당 ${impact.matchPointsPerGame.toFixed(1)}점`}
+              </S.StreakText>
+            )}
             {impact.recentForm.length > 0 && (
               <S.FormDots>
                 {impact.recentForm.map((res, i) => (
