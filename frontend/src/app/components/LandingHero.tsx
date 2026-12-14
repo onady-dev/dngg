@@ -13,7 +13,7 @@ const FEATURES = [
     src: "/landing/record.png",
     alt: "경기 기록 화면 — 선수별 득점·리바운드·어시스트를 터치로 기록하는 모습",
     title: "실시간 터치 기록",
-    body: "경기 중에 득점·리바운드·어시스트를 터치로 남깁니다.",
+    body: "농구 경기 중에 득점·리바운드·어시스트를 터치로 빠르게 기록합니다.",
     variant: "shot",
   },
   {
@@ -32,14 +32,36 @@ const FEATURES = [
   },
 ] as const;
 
+const structuredData = {
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  name: "DN.GG",
+  url: "https://dngg.one/",
+  applicationCategory: "SportsApplication",
+  operatingSystem: "Web",
+  inLanguage: "ko-KR",
+  description:
+    "동호회 농구 경기 기록과 선수별 통계, 랭킹, 6각 능력치를 관리하는 웹 앱",
+  featureList: [
+    "농구 경기 실시간 기록",
+    "선수별 득점·리바운드·어시스트 통계",
+    "동호회 선수 랭킹",
+    "선수 6각 능력치 카드",
+  ],
+};
+
 export default function LandingHero() {
   return (
     <S.Container>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+      />
       <S.Hero>
-        <S.Title>동호회 농구, 기억이 아니라 기록으로</S.Title>
+        <S.Title>동호회 농구 기록, 터치 몇 번이면 끝</S.Title>
         <S.Subtitle>
-          경기 끝나고 스탯 정리하느라 남지 마세요. 터치 몇 번이면 랭킹과 6각 능력치가 자동으로
-          만들어집니다.
+          경기 중 득점·리바운드·어시스트를 바로 기록하세요. 농구 스탯과 선수 랭킹,
+          6각 능력치가 자동으로 만들어집니다.
         </S.Subtitle>
         <S.Cta href="/settings#signup" onClick={() => track("landing_cta_click")}>
           무료로 시작하기

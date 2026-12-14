@@ -406,7 +406,10 @@ export default function Home() {
   };
 
   if (!mounted) {
-    return null;
+    // 검색봇과 자바스크립트를 실행하지 않는 방문자도 서비스 내용을 읽을 수 있게
+    // 첫 서버 HTML에는 소개 화면을 렌더한다. hydration 이후에는 저장된 그룹에 맞는
+    // 경기 기록 화면으로 전환된다.
+    return <LandingHero />;
   }
 
   if (!selectedGroup) {

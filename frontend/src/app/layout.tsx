@@ -21,20 +21,49 @@ const siteUrl = process.env.NEXT_PUBLIC_API_URL
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "DN.GG",
-  description: "농구 경기 기록·통계 서비스",
+  applicationName: "DN.GG",
+  title: {
+    default: "농구 기록 앱 DN.GG | 동호회 경기 기록·통계",
+    template: "%s | DN.GG",
+  },
+  description:
+    "동호회 농구 경기의 득점, 리바운드, 어시스트를 실시간으로 기록하고 선수별 통계, 랭킹, 6각 능력치를 자동으로 확인하세요.",
+  keywords: [
+    "농구 기록",
+    "농구 기록 앱",
+    "농구 경기 기록",
+    "동호회 농구",
+    "농구 스탯",
+    "농구 통계",
+  ],
+  category: "sports",
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
   openGraph: {
     type: "website",
     siteName: "DN.GG",
-    title: "DN.GG — 동호회 농구 경기 기록·랭킹",
+    title: "농구 기록 앱 DN.GG — 동호회 경기 기록·랭킹",
     // 가격 표현을 넣지 않는다 — 유료화 계획이 있고, 크롤러(카카오·밴드)는 미리보기를
     // 오래 캐시해서 요금제가 바뀌어도 옛 카드가 계속 돌아다닌다.
-    description: "터치 몇 번이면 랭킹·능력치가 자동으로. 동호회 팀을 위한 경기 기록 앱.",
+    description:
+      "득점·리바운드·어시스트를 실시간으로 기록하면 선수별 통계, 랭킹, 6각 능력치가 자동으로 만들어집니다.",
     locale: "ko_KR",
     url: "/",
   },
   twitter: {
     card: "summary_large_image",
+    title: "농구 기록 앱 DN.GG | 동호회 경기 기록·통계",
+    description:
+      "농구 경기 기록부터 선수별 통계, 랭킹, 6각 능력치까지 한 번에 관리하세요.",
   },
   manifest: "/manifest.json",
   appleWebApp: {
