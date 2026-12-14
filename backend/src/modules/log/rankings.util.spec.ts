@@ -181,13 +181,13 @@ describe('computeRankings', () => {
     const efficiency = result.rankings.find((r) => r.name === '공헌도(EFF)')!;
     expect(efficiency.id).toBe(-2);
     expect(efficiency.players[0]).toMatchObject({
-      totalCount: 10.4,
-      avgPerGame: 5.2,
+      totalCount: 11.4,
+      avgPerGame: 5.7,
       gamesPlayed: 2,
     });
   });
 
-  test('실제 로그가 있으면 EFF가 0이거나 음수인 선수도 랭킹에 포함한다', () => {
+  test('실제 로그가 있으면 EFF가 0인 선수도 랭킹에 포함한다', () => {
     const result = computeRankings({
       rows: [
         row({
@@ -220,7 +220,7 @@ describe('computeRankings', () => {
     expect(players).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ playerId: 1, totalCount: 0 }),
-        expect.objectContaining({ playerId: 2, totalCount: -2 }),
+        expect.objectContaining({ playerId: 2, totalCount: 0 }),
       ]),
     );
   });

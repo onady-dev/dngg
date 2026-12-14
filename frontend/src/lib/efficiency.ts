@@ -22,7 +22,6 @@ export function computeEfficiency(logs: EfficiencyLog[]): number {
       efficiency += count * 1.5;
     else if (normalized === "스틸") efficiency += count * 2;
     else if (["블록", "블락"].includes(normalized)) efficiency += count * 2;
-    else if (normalized === "파울") efficiency -= count;
   });
   return roundEfficiency(efficiency);
 }

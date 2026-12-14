@@ -228,7 +228,7 @@ export default function TeamImpactCard({ impact }: Props) {
         </S.AbilityGrid>
         <S.Caption>
           EFF =
-          득점×1.0＋리바운드×0.8＋어시스트×1.5＋스틸×2.0＋블록×2.0－파울×1.0
+          득점×1.0＋리바운드×0.8＋어시스트×1.5＋스틸×2.0＋블록×2.0
           (게임당)
         </S.Caption>
       </S.Section>

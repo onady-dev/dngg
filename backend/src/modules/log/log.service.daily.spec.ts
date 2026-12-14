@@ -154,7 +154,7 @@ describe('LogService.getLogByDaily', () => {
     const result = await service.getLogByDaily('2026-07-18', 1);
 
     expect(result).toHaveLength(1);
-    expect(result[0].efficiency).toBe(9.3);
+    expect(result[0].efficiency).toBe(10.3);
   });
 });
 

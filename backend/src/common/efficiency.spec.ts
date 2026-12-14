@@ -1,7 +1,7 @@
 import { computeEfficiency, isBlockStat, isScoringStat } from './efficiency';
 
 describe('computeEfficiency', () => {
-  test('확정된 가중치로 EFF를 계산하고 턴오버는 제외한다', () => {
+  test('확정된 가중치로 EFF를 계산하고 턴오버·파울은 제외한다', () => {
     expect(
       computeEfficiency([
         { name: '2점', count: 3, valueSum: 6 },
@@ -12,7 +12,7 @@ describe('computeEfficiency', () => {
         { name: '파울', count: 3, valueSum: 0 },
         { name: '턴오버', count: 99, valueSum: 0 },
       ]),
-    ).toBe(15.2);
+    ).toBe(18.2);
   });
 
   test('블록과 블락을 모두 인식하되 임의의 부분 일치는 허용하지 않는다', () => {

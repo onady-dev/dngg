@@ -35,7 +35,6 @@ export function computeEfficiency(stats: EfficiencyStat[]): number {
     else if (isAssistStat(name)) efficiency += count * 1.5;
     else if (isStealStat(name)) efficiency += count * 2;
     else if (isBlockStat(name)) efficiency += count * 2;
-    else if (isFoulStat(name)) efficiency -= count;
   });
 
   return roundEfficiency(efficiency);
