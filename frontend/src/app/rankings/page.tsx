@@ -35,9 +35,15 @@ interface LogItemRanking {
 
 const EFFICIENCY_NAME = "공헌도(EFF)";
 
-const formatRankingValue = (ranking: LogItemRanking, value: number) => {
-  if (ranking.name === EFFICIENCY_NAME) return value.toFixed(1);
-  return `${value}${ranking.name === "득점" ? "점" : "회"}`;
+const formatRankingValue = (
+  ranking: LogItemRanking,
+  value: number,
+  isAverage: boolean,
+) => {
+  const formattedValue =
+    isAverage || ranking.name === EFFICIENCY_NAME ? value.toFixed(1) : value;
+  if (ranking.name === EFFICIENCY_NAME) return formattedValue;
+  return `${formattedValue}${ranking.name === "득점" ? "점" : "회"}`;
 };
 
 export default function Rankings() {
@@ -251,6 +257,7 @@ export default function Rankings() {
                         selectedTab === "total"
                           ? (player.totalCount ?? 0)
                           : (player.avgPerGame ?? 0),
+                        selectedTab === "average",
                       )}
                     </S.StatValue>
                   </S.PlayerItem>
@@ -278,6 +285,7 @@ export default function Rankings() {
                           selectedTab === "total"
                             ? (player.totalCount ?? 0)
                             : (player.avgPerGame ?? 0),
+                          selectedTab === "average",
                         )}
                       </S.StatValue>
                     </S.PlayerItem>
