@@ -11,7 +11,6 @@ import { LogRepository } from 'src/repository/log.repository';
 import { GameRepository } from 'src/repository/game.repository';
 import { Log } from 'src/entities/Log.entity';
 import { RankingsRepository } from 'src/repository/rankings.repository';
-import { AbilityRepository } from 'src/repository/ability.repository';
 import { InGamePlayer } from 'src/entities/InGamePlayer.entity';
 
 @Module({
@@ -19,12 +18,6 @@ import { InGamePlayer } from 'src/entities/InGamePlayer.entity';
     TypeOrmModule.forFeature([Game, Logitem, Player, Group, Log, InGamePlayer]),
   ],
   controllers: [LogController],
-  providers: [
-    LogService,
-    LogRepository,
-    GameRepository,
-    RankingsRepository,
-    AbilityRepository,
-  ],
+  providers: [LogService, LogRepository, GameRepository, RankingsRepository],
 })
 export class LogModule {}

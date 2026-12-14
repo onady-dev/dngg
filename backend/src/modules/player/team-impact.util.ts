@@ -7,6 +7,15 @@ import {
   PlayerTeamImpact,
   TeammateChemistry,
 } from './team-impact.types';
+import {
+  computeEfficiency,
+  isAssistStat,
+  isBlockStat,
+  isFoulStat,
+  isReboundStat,
+  isScoringStat,
+  isStealStat,
+} from 'src/common/efficiency';
 
 export const CLOSE_MARGIN = 5;
 export const RECENT_FORM_LIMIT = 10;
@@ -40,7 +49,10 @@ export function buildGameResults(
   });
   const myPointsByGame = new Map<number, number>();
   selfAgg.forEach((r) => {
-    myPointsByGame.set(r.gameId, (myPointsByGame.get(r.gameId) ?? 0) + r.valueSum);
+    myPointsByGame.set(
+      r.gameId,
+      (myPointsByGame.get(r.gameId) ?? 0) + r.valueSum,
+    );
   });
 
   const sorted = [...games].sort((a, b) => {
@@ -68,8 +80,14 @@ export function buildGameResults(
   });
 }
 
-export function computeRecord(results: GameResult[]): { wins: number; draws: number; losses: number } {
-  let wins = 0, draws = 0, losses = 0;
+export function computeRecord(results: GameResult[]): {
+  wins: number;
+  draws: number;
+  losses: number;
+} {
+  let wins = 0,
+    draws = 0,
+    losses = 0;
   results.forEach((r) => {
     if (r.result === 'W') wins++;
     else if (r.result === 'D') draws++;
@@ -78,7 +96,11 @@ export function computeRecord(results: GameResult[]): { wins: number; draws: num
   return { wins, draws, losses };
 }
 
-export function computeAverages(results: GameResult[]): { avgTeamScore: number; avgOpponentScore: number; avgMargin: number } {
+export function computeAverages(results: GameResult[]): {
+  avgTeamScore: number;
+  avgOpponentScore: number;
+  avgMargin: number;
+} {
   const n = results.length;
   if (n === 0) return { avgTeamScore: 0, avgOpponentScore: 0, avgMargin: 0 };
   const team = results.reduce((s, r) => s + r.myScore, 0);
@@ -90,9 +112,17 @@ export function computeAverages(results: GameResult[]): { avgTeamScore: number; 
   };
 }
 
-export function computeClutch(results: GameResult[]): { games: number; wins: number; draws: number; losses: number; winRate: number | null } {
+export function computeClutch(results: GameResult[]): {
+  games: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  winRate: number | null;
+} {
   const close = results.filter((r) => Math.abs(r.margin) <= CLOSE_MARGIN);
-  let wins = 0, draws = 0, losses = 0;
+  let wins = 0,
+    draws = 0,
+    losses = 0;
   close.forEach((r) => {
     if (r.result === 'W') wins++;
     else if (r.result === 'D') draws++;
@@ -112,7 +142,11 @@ export function computeRecentForm(results: GameResult[]): Result[] {
   return results.slice(-RECENT_FORM_LIMIT).map((r) => r.result);
 }
 
-export function computeStreak(results: GameResult[]): { current: number; currentType: Result | null; best: number } {
+export function computeStreak(results: GameResult[]): {
+  current: number;
+  currentType: Result | null;
+  best: number;
+} {
   let best = 0;
   let run = 0;
   results.forEach((r) => {
@@ -138,22 +172,26 @@ export function computeStreak(results: GameResult[]): { current: number; current
   return { current, currentType, best };
 }
 
-export function computeImpact(results: GameResult[]): { avgPointsInWins: number | null; avgPointsInLosses: number | null } {
+export function computeImpact(results: GameResult[]): {
+  avgPointsInWins: number | null;
+  avgPointsInLosses: number | null;
+} {
   const avg = (arr: GameResult[]) =>
-    arr.length ? round1(arr.reduce((s, r) => s + r.myPoints, 0) / arr.length) : null;
+    arr.length
+      ? round1(arr.reduce((s, r) => s + r.myPoints, 0) / arr.length)
+      : null;
   return {
     avgPointsInWins: avg(results.filter((r) => r.result === 'W')),
     avgPointsInLosses: avg(results.filter((r) => r.result === 'L')),
   };
 }
 
-export const isScoring = (n: string) =>
-  n.includes('3점') || n.includes('2점') || n.includes('자유투');
-export const isAssist = (n: string) => n.includes('어시');
-export const isRebound = (n: string) => n.includes('리바');
-export const isDefense = (n: string) => n.includes('스틸') || n.includes('블록');
+export const isScoring = (n: string) => isScoringStat(n);
+export const isAssist = (n: string) => isAssistStat(n);
+export const isRebound = (n: string) => isReboundStat(n);
+export const isDefense = (n: string) => isStealStat(n) || isBlockStat(n);
 export const isTurnover = (n: string) => n.includes('턴오버');
-export const isFoul = (n: string) => n.includes('파울');
+export const isFoul = (n: string) => isFoulStat(n);
 
 export function computeContributions(
   games: GameRow[],
@@ -164,10 +202,30 @@ export function computeContributions(
   games.forEach((g) => myTeamByGame.set(g.gameId, g.team));
 
   const cats = [
-    { key: 'scoring' as const, label: '득점', match: isScoring, useValue: true },
-    { key: 'assist' as const, label: '어시스트', match: isAssist, useValue: false },
-    { key: 'rebound' as const, label: '리바운드', match: isRebound, useValue: false },
-    { key: 'defense' as const, label: '수비', match: isDefense, useValue: false },
+    {
+      key: 'scoring' as const,
+      label: '득점',
+      match: isScoring,
+      useValue: true,
+    },
+    {
+      key: 'assist' as const,
+      label: '어시스트',
+      match: isAssist,
+      useValue: false,
+    },
+    {
+      key: 'rebound' as const,
+      label: '리바운드',
+      match: isRebound,
+      useValue: false,
+    },
+    {
+      key: 'defense' as const,
+      label: '수비',
+      match: isDefense,
+      useValue: false,
+    },
   ];
 
   const allNames = new Set<string>();
@@ -185,7 +243,8 @@ export function computeContributions(
     const selfTotal = selfAgg
       .filter((r) => cat.match(r.name))
       .reduce((s, r) => s + amount(r, cat.useValue), 0);
-    const share = teamTotal > 0 ? Math.round((selfTotal / teamTotal) * 100) : null;
+    const share =
+      teamTotal > 0 ? Math.round((selfTotal / teamTotal) * 100) : null;
     return { key: cat.key, label: cat.label, share, present };
   });
 }
@@ -193,21 +252,20 @@ export function computeContributions(
 export function computeAbility(
   selfAgg: SelfAggRow[],
   finishedGames: number,
-): { effPerGame: number; astToRatio: number | null; astCount: number; toCount: number } {
+): {
+  effPerGame: number;
+  astToRatio: number | null;
+  astCount: number;
+  toCount: number;
+} {
   const sumWhere = (pred: (n: string) => boolean, useValue: boolean) =>
     selfAgg
       .filter((r) => pred(r.name))
       .reduce((s, r) => s + (useValue ? r.valueSum : r.count), 0);
 
-  const points = sumWhere(isScoring, true);
-  const reb = sumWhere(isRebound, false);
   const ast = sumWhere(isAssist, false);
-  const stl = selfAgg.filter((r) => r.name.includes('스틸')).reduce((s, r) => s + r.count, 0);
-  const blk = selfAgg.filter((r) => r.name.includes('블록')).reduce((s, r) => s + r.count, 0);
   const to = sumWhere(isTurnover, false);
-  const foul = sumWhere(isFoul, false);
-
-  const effTotal = points + reb + ast + stl + blk - to - foul;
+  const effTotal = computeEfficiency(selfAgg);
   return {
     effPerGame: finishedGames > 0 ? round1(effTotal / finishedGames) : 0,
     astToRatio: to > 0 ? round1(ast / to) : null,
@@ -231,9 +289,15 @@ export function computeChemistry(
     if (myTeamByGame.get(row.gameId) !== row.team) return; // 같은 팀만
     const result = resultByGame.get(row.gameId);
     if (!result) return;
-    const cur =
-      acc.get(row.playerId) ??
-      { playerId: row.playerId, name: row.name, games: 0, wins: 0, draws: 0, losses: 0, winRate: 0 };
+    const cur = acc.get(row.playerId) ?? {
+      playerId: row.playerId,
+      name: row.name,
+      games: 0,
+      wins: 0,
+      draws: 0,
+      losses: 0,
+      winRate: 0,
+    };
     acc.set(row.playerId, {
       ...cur,
       games: cur.games + 1,
@@ -270,7 +334,10 @@ export function computeTeamImpact(input: {
     finishedGames,
     hasData: finishedGames > 0,
     record,
-    winRate: finishedGames > 0 ? Math.round((record.wins / finishedGames) * 100) : null,
+    winRate:
+      finishedGames > 0
+        ? Math.round((record.wins / finishedGames) * 100)
+        : null,
     recentForm: computeRecentForm(results),
     streak: computeStreak(results),
     avgTeamScore: averages.avgTeamScore,

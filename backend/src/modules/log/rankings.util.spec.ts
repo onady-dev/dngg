@@ -106,6 +106,83 @@ describe('computeRankings', () => {
     });
 
     expect(result.rankings[0].name).toBe('득점');
+    expect(result.rankings[1].name).toBe('공헌도(EFF)');
+  });
+
+  test('공헌도는 가중 EFF 총합과 로그가 있는 완료 경기당 평균을 계산한다', () => {
+    const result = computeRankings({
+      rows: [
+        row({ count: 2, valueSum: 6 }),
+        row({
+          logitemId: 2,
+          logitemName: '리바',
+          logitemValue: 0,
+          count: 3,
+          valueSum: 0,
+        }),
+        row({
+          logitemId: 3,
+          logitemName: '어시',
+          logitemValue: 0,
+          count: 2,
+          valueSum: 0,
+        }),
+        row({
+          logitemId: 4,
+          logitemName: '파울',
+          logitemValue: 0,
+          count: 1,
+          valueSum: 0,
+        }),
+      ],
+      gamesPlayed: [{ playerId: 1, gamesPlayed: 2 }],
+    });
+
+    const efficiency = result.rankings.find((r) => r.name === '공헌도(EFF)')!;
+    expect(efficiency.id).toBe(-2);
+    expect(efficiency.players[0]).toMatchObject({
+      totalCount: 10.4,
+      avgPerGame: 5.2,
+      gamesPlayed: 2,
+    });
+  });
+
+  test('실제 로그가 있으면 EFF가 0이거나 음수인 선수도 랭킹에 포함한다', () => {
+    const result = computeRankings({
+      rows: [
+        row({
+          playerId: 1,
+          logitemId: 5,
+          logitemName: '턴오버',
+          logitemValue: 0,
+          count: 2,
+          valueSum: 0,
+        }),
+        row({
+          playerId: 2,
+          playerName: '선수2',
+          logitemId: 6,
+          logitemName: '파울',
+          logitemValue: 0,
+          count: 2,
+          valueSum: 0,
+        }),
+      ],
+      gamesPlayed: [
+        { playerId: 1, gamesPlayed: 1 },
+        { playerId: 2, gamesPlayed: 1 },
+      ],
+    });
+
+    const players = result.rankings.find(
+      (ranking) => ranking.name === '공헌도(EFF)',
+    )!.players;
+    expect(players).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ playerId: 1, totalCount: 0 }),
+        expect.objectContaining({ playerId: 2, totalCount: -2 }),
+      ]),
+    );
   });
 
   test('아무도 득점이 없으면 득점 종합 항목을 넣지 않는다', () => {
@@ -123,7 +200,11 @@ describe('computeRankings', () => {
     });
 
     expect(result.rankings.some((r) => r.name === '득점')).toBe(false);
-    expect(result.rankings).toHaveLength(1);
+    expect(result.rankings).toHaveLength(2);
+    expect(
+      result.rankings.find((r) => r.name === '공헌도(EFF)')!.players[0]
+        .totalCount,
+    ).toBe(4);
   });
 
   test('로그가 없으면 빈 목록을 반환한다', () => {

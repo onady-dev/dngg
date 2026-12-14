@@ -37,7 +37,6 @@ const createService = ({
     {} as any,
     dataSource as any,
     {} as any,
-    {} as any,
   );
   return { service, logRepository, inGamePlayerRepository };
 };
@@ -121,8 +120,17 @@ describe('LogService.getDailyGames', () => {
     const { service } = createService({
       gameLogs: [
         makeGameLog({ id: 1, playerId: 100 }), // home, 골 +2
-        makeGameLog({ id: 2, playerId: 100, logitemId: ASSIST.id, logitem: ASSIST }), // home, +1
-        makeGameLog({ id: 3, playerId: 101, player: { id: 101, name: '김철수' } }), // away, +2
+        makeGameLog({
+          id: 2,
+          playerId: 100,
+          logitemId: ASSIST.id,
+          logitem: ASSIST,
+        }), // home, +1
+        makeGameLog({
+          id: 3,
+          playerId: 101,
+          player: { id: 101, name: '김철수' },
+        }), // away, +2
       ],
       inGamePlayers: [
         { gameId: 10, playerId: 100, team: 'home' },
@@ -148,7 +156,11 @@ describe('LogService.getDailyGames', () => {
     const { service } = createService({
       gameLogs: [
         makeGameLog({ id: 1, playerId: 999, player: null }), // 삭제된 선수
-        makeGameLog({ id: 2, playerId: 102, player: { id: 102, name: '박영수' } }), // InGamePlayer 매칭 없음
+        makeGameLog({
+          id: 2,
+          playerId: 102,
+          player: { id: 102, name: '박영수' },
+        }), // InGamePlayer 매칭 없음
       ],
       inGamePlayers: [],
     });

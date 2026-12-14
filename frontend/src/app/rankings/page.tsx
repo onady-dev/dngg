@@ -11,7 +11,12 @@ import EmptyState from "../components/EmptyState";
 import NoGroupSelected from "../components/NoGroupSelected";
 import { useMounted } from "../lib/useMounted";
 import SeasonSelector from "../components/SeasonSelector";
-import { useSeasonStore, resolveSeasonSelection, seasonQuery, SeasonSelection } from "../stores/seasonStore";
+import {
+  useSeasonStore,
+  resolveSeasonSelection,
+  seasonQuery,
+  SeasonSelection,
+} from "../stores/seasonStore";
 import { fetchSeasons, Season } from "@/lib/seasonApi";
 import { useAuthStore } from "../stores/useAuthStore";
 
@@ -28,6 +33,13 @@ interface LogItemRanking {
   gamesPlayed?: number;
 }
 
+const EFFICIENCY_NAME = "공헌도(EFF)";
+
+const formatRankingValue = (ranking: LogItemRanking, value: number) => {
+  if (ranking.name === EFFICIENCY_NAME) return value.toFixed(1);
+  return `${value}${ranking.name === "득점" ? "점" : "회"}`;
+};
+
 export default function Rankings() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +51,8 @@ export default function Rankings() {
   const [currentSeasonId, setCurrentSeasonId] = useState<number | null>(null);
   const [selection, setSelection] = useState<SeasonSelection>("all");
 
-  const { selectedGroup, setSelectedGroup, groups, setGroups } = useGroupStore();
+  const { selectedGroup, setSelectedGroup, groups, setGroups } =
+    useGroupStore();
   const { selectionByGroup, setSelection: persistSelection } = useSeasonStore();
   const user = useAuthStore((state) => state.user);
   const canManage = !!user && user.groupId === selectedGroup;
@@ -85,8 +98,8 @@ export default function Rankings() {
         resolveSeasonSelection(
           selectionByGroup[selectedGroup],
           data.seasons,
-          data.currentSeasonId
-        )
+          data.currentSeasonId,
+        ),
       );
     } catch (err) {
       // 시즌 조회 실패는 전체 기간으로 폴백한다 — 랭킹 자체는 보여준다.
@@ -112,7 +125,7 @@ export default function Rankings() {
         setLoading(true);
         setError(null);
         const response = await api.get(
-          `/log/rankings?groupId=${selectedGroup}${seasonQuery(selection)}`
+          `/log/rankings?groupId=${selectedGroup}${seasonQuery(selection)}`,
         );
         setRankings(response.data.rankings ?? []);
       } catch (err) {
@@ -146,12 +159,18 @@ export default function Rankings() {
     ...ranking,
     players: [...ranking.players].sort((a, b) => {
       if (ranking.value < 0) {
-        return selectedTab === "total" ? a.totalCount! - b.totalCount! : a.avgPerGame! - b.avgPerGame!;
+        return selectedTab === "total"
+          ? a.totalCount! - b.totalCount!
+          : a.avgPerGame! - b.avgPerGame!;
       }
       if (ranking.name === "득점") {
-        return selectedTab === "total" ? b.totalScore! - a.totalScore! : b.avgScore! - a.avgScore!;
+        return selectedTab === "total"
+          ? b.totalScore! - a.totalScore!
+          : b.avgScore! - a.avgScore!;
       }
-      return selectedTab === "total" ? b.totalCount! - a.totalCount! : b.avgPerGame! - a.avgPerGame!;
+      return selectedTab === "total"
+        ? b.totalCount! - a.totalCount!
+        : b.avgPerGame! - a.avgPerGame!;
     }),
   }));
 
@@ -171,10 +190,16 @@ export default function Rankings() {
 
       <S.Header>
         <S.TabContainer>
-          <S.TabButton isSelected={selectedTab === "total"} onClick={() => setSelectedTab("total")}>
+          <S.TabButton
+            isSelected={selectedTab === "total"}
+            onClick={() => setSelectedTab("total")}
+          >
             전체 기록
           </S.TabButton>
-          <S.TabButton isSelected={selectedTab === "average"} onClick={() => setSelectedTab("average")}>
+          <S.TabButton
+            isSelected={selectedTab === "average"}
+            onClick={() => setSelectedTab("average")}
+          >
             게임당 평균
           </S.TabButton>
         </S.TabContainer>
@@ -188,56 +213,80 @@ export default function Rankings() {
         <EmptyState message="이 기간에는 기록이 없습니다." />
       )}
 
-      {!loading && !error && filteredRankings.map((ranking) => (
-        <S.RankingCard key={ranking.id}>
-          <S.RankingHeader isExpanded={expandedItems.has(ranking.id)} onClick={() => toggleExpand(ranking.id)}>
-            <S.RankingTitle>
-              {ranking.name}
-              {ranking.players.length > 3 && (expandedItems.has(ranking.id) ? <FiChevronUp /> : <FiChevronDown />)}
-            </S.RankingTitle>
-          </S.RankingHeader>
+      {!loading &&
+        !error &&
+        filteredRankings.map((ranking) => (
+          <S.RankingCard key={ranking.id}>
+            <S.RankingHeader
+              isExpanded={expandedItems.has(ranking.id)}
+              onClick={() => toggleExpand(ranking.id)}
+            >
+              <S.RankingTitle>
+                {ranking.name}
+                {ranking.players.length > 3 &&
+                  (expandedItems.has(ranking.id) ? (
+                    <FiChevronUp />
+                  ) : (
+                    <FiChevronDown />
+                  ))}
+              </S.RankingTitle>
+            </S.RankingHeader>
 
-          <S.TopThree>
-            {ranking.players.slice(0, 3).map((player, index) => (
-              <Link key={player.playerId} href={`/player/${player.playerId}`} style={{ textDecoration: "none" }}>
-                <S.PlayerItem isTop>
-                  <S.Rank isTop>{index + 1}</S.Rank>
-                  <S.PlayerInfo>
-                    <S.PlayerName>{player.playerName}</S.PlayerName>
-                    <S.PlayerBadge>#{player.number}</S.PlayerBadge>
-                  </S.PlayerInfo>
-                  <S.StatValue isPositive={ranking.value >= 0}>
-                    {selectedTab === "total"
-                      ? `${player.totalCount}${ranking.name === "득점" ? "점" : "회"}`
-                      : `${player.avgPerGame?.toFixed(1)}${ranking.name === "득점" ? "점" : "회"}`}
-                  </S.StatValue>
-                </S.PlayerItem>
-              </Link>
-            ))}
-          </S.TopThree>
-
-          <S.RankingContent isExpanded={expandedItems.has(ranking.id)}>
-            <S.PlayerList>
-              {ranking.players.slice(3).map((player, index) => (
-                <Link key={player.playerId} href={`/player/${player.playerId}`} style={{ textDecoration: "none" }}>
-                  <S.PlayerItem>
-                    <S.Rank>{index + 4}</S.Rank>
+            <S.TopThree>
+              {ranking.players.slice(0, 3).map((player, index) => (
+                <Link
+                  key={player.playerId}
+                  href={`/player/${player.playerId}`}
+                  style={{ textDecoration: "none" }}
+                >
+                  <S.PlayerItem isTop>
+                    <S.Rank isTop>{index + 1}</S.Rank>
                     <S.PlayerInfo>
                       <S.PlayerName>{player.playerName}</S.PlayerName>
                       <S.PlayerBadge>#{player.number}</S.PlayerBadge>
                     </S.PlayerInfo>
                     <S.StatValue isPositive={ranking.value >= 0}>
-                      {selectedTab === "total"
-                        ? `${player.totalCount}${ranking.name === "득점" ? "점" : "회"}`
-                        : `${player.avgPerGame?.toFixed(1)}${ranking.name === "득점" ? "점" : "회"}`}
+                      {formatRankingValue(
+                        ranking,
+                        selectedTab === "total"
+                          ? (player.totalCount ?? 0)
+                          : (player.avgPerGame ?? 0),
+                      )}
                     </S.StatValue>
                   </S.PlayerItem>
                 </Link>
               ))}
-            </S.PlayerList>
-          </S.RankingContent>
-        </S.RankingCard>
-      ))}
+            </S.TopThree>
+
+            <S.RankingContent isExpanded={expandedItems.has(ranking.id)}>
+              <S.PlayerList>
+                {ranking.players.slice(3).map((player, index) => (
+                  <Link
+                    key={player.playerId}
+                    href={`/player/${player.playerId}`}
+                    style={{ textDecoration: "none" }}
+                  >
+                    <S.PlayerItem>
+                      <S.Rank>{index + 4}</S.Rank>
+                      <S.PlayerInfo>
+                        <S.PlayerName>{player.playerName}</S.PlayerName>
+                        <S.PlayerBadge>#{player.number}</S.PlayerBadge>
+                      </S.PlayerInfo>
+                      <S.StatValue isPositive={ranking.value >= 0}>
+                        {formatRankingValue(
+                          ranking,
+                          selectedTab === "total"
+                            ? (player.totalCount ?? 0)
+                            : (player.avgPerGame ?? 0),
+                        )}
+                      </S.StatValue>
+                    </S.PlayerItem>
+                  </Link>
+                ))}
+              </S.PlayerList>
+            </S.RankingContent>
+          </S.RankingCard>
+        ))}
     </S.Container>
   );
 }

@@ -3,7 +3,12 @@
 import { useEffect, useState } from "react";
 import { LogItem } from "@/types/game";
 import { api } from "@/lib/axios";
-import { GameRecord, GroupPlayer, PlayerAbility, PlayerTeamImpact } from "./types";
+import {
+  GameRecord,
+  GroupPlayer,
+  PlayerAbility,
+  PlayerTeamImpact,
+} from "./types";
 import PlayerDetailClient from "./PlayerDetailClient";
 import SeasonSelector from "@/app/components/SeasonSelector";
 import {
@@ -14,6 +19,7 @@ import {
 } from "@/app/stores/seasonStore";
 import { fetchSeasons, Season } from "@/lib/seasonApi";
 import { useAuthStore } from "@/app/stores/useAuthStore";
+import { computeEfficiency } from "@/lib/efficiency";
 
 interface PlayerLog {
   id: number;
@@ -98,8 +104,8 @@ export default function PlayerDetail({ params }: PlayerDetailProps) {
             resolveSeasonSelection(
               selectionByGroup[playerData.groupId],
               seasonData.seasons,
-              seasonData.currentSeasonId
-            )
+              seasonData.currentSeasonId,
+            ),
           );
         } catch (e) {
           // 시즌 조회 실패는 전체 기간으로 폴백한다.
@@ -150,7 +156,10 @@ export default function PlayerDetail({ params }: PlayerDetailProps) {
           if (logs.length === 0) return;
 
           const gameInfo = logs[0].game;
-          const logSummary = new Map<string, { count: number; value: number }>();
+          const logSummary = new Map<
+            string,
+            { count: number; value: number }
+          >();
 
           logs.forEach((log) => {
             const key = log.logitem.name;
@@ -165,7 +174,10 @@ export default function PlayerDetail({ params }: PlayerDetailProps) {
             }
           });
 
-          const totalScore = logs.reduce((sum, log) => sum + log.logitem.value, 0);
+          const totalScore = logs.reduce(
+            (sum, log) => sum + log.logitem.value,
+            0,
+          );
 
           records.push({
             gameId: gameInfo.id,
@@ -177,13 +189,20 @@ export default function PlayerDetail({ params }: PlayerDetailProps) {
               value: stats.value,
             })),
             totalScore,
+            efficiency: computeEfficiency(
+              Array.from(logSummary.entries()).map(([name, stats]) => ({
+                name,
+                count: stats.count,
+                value: stats.value,
+              })),
+            ),
           });
         });
 
         // 날짜 순으로 정렬
         const sortedRecords = records.sort(
           (a: GameRecord, b: GameRecord) =>
-            new Date(b.gameDate).getTime() - new Date(a.gameDate).getTime()
+            new Date(b.gameDate).getTime() - new Date(a.gameDate).getTime(),
         );
 
         setGameRecords(sortedRecords);
@@ -247,8 +266,8 @@ export default function PlayerDetail({ params }: PlayerDetailProps) {
                   resolveSeasonSelection(
                     selectionByGroup[groupId],
                     data.seasons,
-                    data.currentSeasonId
-                  )
+                    data.currentSeasonId,
+                  ),
                 );
               } catch (e) {
                 // 시즌 조회 실패는 조용히 무시하지 않고 로그만 남긴다 —
@@ -261,17 +280,27 @@ export default function PlayerDetail({ params }: PlayerDetailProps) {
       )}
 
       {loading && (
-        <div className="flex items-center justify-center" style={{ minHeight: "50vh" }}>
+        <div
+          className="flex items-center justify-center"
+          style={{ minHeight: "50vh" }}
+        >
           <div className="text-center">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">데이터를 불러오는 중...</h2>
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">
+              데이터를 불러오는 중...
+            </h2>
           </div>
         </div>
       )}
 
       {!loading && (error || !player) && (
-        <div className="flex items-center justify-center" style={{ minHeight: "50vh" }}>
+        <div
+          className="flex items-center justify-center"
+          style={{ minHeight: "50vh" }}
+        >
           <div className="text-center">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">데이터를 불러오는데 실패했습니다</h2>
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">
+              데이터를 불러오는데 실패했습니다
+            </h2>
             <p className="text-gray-600">잠시 후 다시 시도해주세요.</p>
           </div>
         </div>

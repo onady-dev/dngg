@@ -34,8 +34,18 @@ describe('buildGameResults', () => {
   it('날짜 오름차순 정렬 + 내/상대 점수·승무패·본인득점 파생', () => {
     const results = buildGameResults(games, teamAgg, selfAgg);
     expect(results.map((r) => r.gameId)).toEqual([1, 2]); // 07-08 먼저
-    expect(results[0]).toMatchObject({ myScore: 12, oppScore: 10, result: 'W', myPoints: 4 });
-    expect(results[1]).toMatchObject({ myScore: 8, oppScore: 8, result: 'D', myPoints: 3 });
+    expect(results[0]).toMatchObject({
+      myScore: 12,
+      oppScore: 10,
+      result: 'W',
+      myPoints: 4,
+    });
+    expect(results[1]).toMatchObject({
+      myScore: 8,
+      oppScore: 8,
+      result: 'D',
+      myPoints: 3,
+    });
   });
 
   it('로케일 형식 날짜 문자열도 시간 순으로 정렬(사전식 아님)', () => {
@@ -53,20 +63,33 @@ describe('computeStreak', () => {
     const mk = (result: 'W' | 'D' | 'L') => ({ result }) as any;
     // 시간순: W W L W W W
     const results = [mk('W'), mk('W'), mk('L'), mk('W'), mk('W'), mk('W')];
-    expect(computeStreak(results)).toEqual({ current: 3, currentType: 'W', best: 3 });
+    expect(computeStreak(results)).toEqual({
+      current: 3,
+      currentType: 'W',
+      best: 3,
+    });
   });
   it('경기 없으면 0/null', () => {
-    expect(computeStreak([])).toEqual({ current: 0, currentType: null, best: 0 });
+    expect(computeStreak([])).toEqual({
+      current: 0,
+      currentType: null,
+      best: 0,
+    });
   });
 });
 
 describe('computeClutch', () => {
   it('5점차 이내 경기만 집계', () => {
-    const mk = (margin: number, result: 'W' | 'D' | 'L') => ({ margin, result }) as any;
+    const mk = (margin: number, result: 'W' | 'D' | 'L') =>
+      ({ margin, result }) as any;
     const results = [mk(3, 'W'), mk(-2, 'L'), mk(10, 'W'), mk(0, 'D')];
     // 접전: margin 3, -2, 0 → 3경기 (1승 1무 1패)
     expect(computeClutch(results)).toEqual({
-      games: 3, wins: 1, draws: 1, losses: 1, winRate: 33,
+      games: 3,
+      wins: 1,
+      draws: 1,
+      losses: 1,
+      winRate: 33,
     });
   });
 });
@@ -84,7 +107,8 @@ describe('computeRecord', () => {
 
 describe('computeAverages', () => {
   it('내/상대 점수 평균과 마진을 소수 1자리로', () => {
-    const mk = (myScore: number, oppScore: number) => ({ myScore, oppScore }) as any;
+    const mk = (myScore: number, oppScore: number) =>
+      ({ myScore, oppScore }) as any;
     // (10+15)/2=12.5, (8+9)/2=8.5, margin (2+6)/2=4
     expect(computeAverages([mk(10, 8), mk(15, 9)])).toEqual({
       avgTeamScore: 12.5,
@@ -93,7 +117,11 @@ describe('computeAverages', () => {
     });
   });
   it('경기 없으면 0', () => {
-    expect(computeAverages([])).toEqual({ avgTeamScore: 0, avgOpponentScore: 0, avgMargin: 0 });
+    expect(computeAverages([])).toEqual({
+      avgTeamScore: 0,
+      avgOpponentScore: 0,
+      avgMargin: 0,
+    });
   });
 });
 
@@ -109,12 +137,19 @@ describe('computeRecentForm', () => {
 
 describe('computeImpact', () => {
   it('승리/패배 경기 평균 개인 득점, 무는 제외', () => {
-    const mk = (result: 'W' | 'D' | 'L', myPoints: number) => ({ result, myPoints }) as any;
-    const out = computeImpact([mk('W', 10), mk('W', 20), mk('L', 4), mk('D', 99)]);
+    const mk = (result: 'W' | 'D' | 'L', myPoints: number) =>
+      ({ result, myPoints }) as any;
+    const out = computeImpact([
+      mk('W', 10),
+      mk('W', 20),
+      mk('L', 4),
+      mk('D', 99),
+    ]);
     expect(out).toEqual({ avgPointsInWins: 15, avgPointsInLosses: 4 });
   });
   it('승리 경기 없으면 null', () => {
-    const mk = (result: 'W' | 'D' | 'L', myPoints: number) => ({ result, myPoints }) as any;
+    const mk = (result: 'W' | 'D' | 'L', myPoints: number) =>
+      ({ result, myPoints }) as any;
     expect(computeImpact([mk('L', 5)]).avgPointsInWins).toBeNull();
   });
 });
@@ -145,7 +180,11 @@ describe('computeContributions', () => {
   ];
 
   it('내 팀 합 대비 본인 비중 + 카테고리 present 판정', () => {
-    const out = computeContributions(games as any, teamAgg as any, selfAgg as any);
+    const out = computeContributions(
+      games as any,
+      teamAgg as any,
+      selfAgg as any,
+    );
     const scoring = out.find((c) => c.key === 'scoring')!;
     const assist = out.find((c) => c.key === 'assist')!;
     const rebound = out.find((c) => c.key === 'rebound')!;
@@ -183,17 +222,20 @@ describe('computeAbility', () => {
     { gameId: 1, name: '턴오버', count: 2, valueSum: 0 },
   ];
 
-  it('EFF = (득점+리바+어시+스틸+블록−턴오버−파울)/게임, AST/TO 계산', () => {
+  it('가중 EFF를 계산하고 턴오버는 EFF에서 제외하되 AST/TO에는 사용한다', () => {
     const out = computeAbility(selfAgg as any, 1);
-    // 6 + 3 + 4 + 1 + 0 - 2 - 0 = 12 → /1게임 = 12
-    expect(out.effPerGame).toBe(12);
+    // 6 + 리바 3*0.8 + 어시 4*1.5 + 스틸 1*2 = 16.4 (턴오버 제외)
+    expect(out.effPerGame).toBe(16.4);
     expect(out.astCount).toBe(4);
     expect(out.toCount).toBe(2);
     expect(out.astToRatio).toBe(2);
   });
 
   it('턴오버 0이면 AST/TO는 null', () => {
-    const out = computeAbility([{ gameId: 1, name: '어시', count: 3, valueSum: 0 }] as any, 1);
+    const out = computeAbility(
+      [{ gameId: 1, name: '어시', count: 3, valueSum: 0 }] as any,
+      1,
+    );
     expect(out.astToRatio).toBeNull();
     expect(out.astCount).toBe(3);
   });
@@ -224,7 +266,12 @@ describe('computeChemistry', () => {
     const out = computeChemistry(games as any, results, roster as any);
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({
-      playerId: 10, name: '김철수', games: 3, wins: 2, losses: 1, winRate: 67,
+      playerId: 10,
+      name: '김철수',
+      games: 3,
+      wins: 2,
+      losses: 1,
+      winRate: 67,
     });
   });
 });
@@ -232,10 +279,19 @@ describe('computeChemistry', () => {
 describe('computeTeamImpact', () => {
   it('완료 경기 없으면 hasData=false, winRate=null', () => {
     const out = computeTeamImpact({
-      games: [], teamAgg: [], selfAgg: [], roster: [], targetPlayerId: 5, groupId: 7,
+      games: [],
+      teamAgg: [],
+      selfAgg: [],
+      roster: [],
+      targetPlayerId: 5,
+      groupId: 7,
     });
     expect(out).toMatchObject({
-      playerId: 5, groupId: 7, finishedGames: 0, hasData: false, winRate: null,
+      playerId: 5,
+      groupId: 7,
+      finishedGames: 0,
+      hasData: false,
+      winRate: null,
     });
     expect(out.bestTeammates).toEqual([]);
   });
@@ -275,6 +331,11 @@ describe('computeTeamImpact', () => {
     expect(out.record).toEqual({ wins: 2, draws: 0, losses: 1 });
     expect(out.winRate).toBe(67);
     expect(out.bestTeammates).toHaveLength(1);
-    expect(out.bestTeammates[0]).toMatchObject({ playerId: 10, games: 3, wins: 2, losses: 1 });
+    expect(out.bestTeammates[0]).toMatchObject({
+      playerId: 10,
+      games: 3,
+      wins: 2,
+      losses: 1,
+    });
   });
 });

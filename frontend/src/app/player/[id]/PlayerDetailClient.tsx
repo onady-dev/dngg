@@ -2,12 +2,19 @@
 
 import React, { useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { GameRecord, GroupPlayer, Player, PlayerAbility, PlayerTeamImpact } from "./types";
+import {
+  GameRecord,
+  GroupPlayer,
+  Player,
+  PlayerAbility,
+  PlayerTeamImpact,
+} from "./types";
 import AbilityCard from "./AbilityCard";
 import PlayerSwitcher from "./PlayerSwitcher";
 import ShareButton from "./ShareButton";
 import TeamImpactCard from "./TeamImpactCard";
 import * as S from "./styles/PlayerDetailStyles";
+import { roundEfficiency } from "@/lib/efficiency";
 
 interface PlayerDetailClientProps {
   player: Player;
@@ -18,7 +25,14 @@ interface PlayerDetailClientProps {
   groupPlayers: GroupPlayer[];
 }
 
-export default function PlayerDetailClient({ player, gameRecords, allLogItemNames, ability, teamImpact, groupPlayers }: PlayerDetailClientProps) {
+export default function PlayerDetailClient({
+  player,
+  gameRecords,
+  allLogItemNames,
+  ability,
+  teamImpact,
+  groupPlayers,
+}: PlayerDetailClientProps) {
   const router = useRouter();
 
   // 실제 게임 기록 사용
@@ -71,6 +85,18 @@ export default function PlayerDetailClient({ player, gameRecords, allLogItemName
     return gameCount > 0 ? totalScore / gameCount : 0;
   }, [totalScore, displayRecords.length]);
 
+  const totalEfficiency = useMemo(
+    () =>
+      roundEfficiency(
+        displayRecords.reduce((sum, record) => sum + record.efficiency, 0),
+      ),
+    [displayRecords],
+  );
+  const averageEfficiency =
+    displayRecords.length > 0
+      ? roundEfficiency(totalEfficiency / displayRecords.length)
+      : 0;
+
   return (
     <S.Container>
       <S.PlayerInfoCard>
@@ -96,6 +122,7 @@ export default function PlayerDetailClient({ player, gameRecords, allLogItemName
               <tr>
                 <S.Th isFirst>게임 정보</S.Th>
                 <S.Th>득점</S.Th>
+                <S.Th>공헌도(EFF)</S.Th>
                 {allLogItemNames.map((name) => (
                   <S.Th key={name}>{name}</S.Th>
                 ))}
@@ -107,13 +134,26 @@ export default function PlayerDetailClient({ player, gameRecords, allLogItemName
                   <S.GameName>전체 기록</S.GameName>
                 </S.Td>
                 <S.Td highlight>
-                  <S.StatValue isPositive={totalScore >= 0}>{totalScore}점</S.StatValue>
+                  <S.StatValue isPositive={totalScore >= 0}>
+                    {totalScore}점
+                  </S.StatValue>
+                </S.Td>
+                <S.Td highlight>
+                  <S.StatValue
+                    isPositive={totalEfficiency > 0}
+                    isNeutral={totalEfficiency === 0}
+                  >
+                    {totalEfficiency.toFixed(1)}
+                  </S.StatValue>
                 </S.Td>
                 {allLogItemNames.map((name) => {
                   const stats = totalStats[name];
                   return (
                     <S.Td key={name} highlight>
-                      <S.StatValue isPositive={stats.count > 0} isNeutral={stats.count === 0}>
+                      <S.StatValue
+                        isPositive={stats.count > 0}
+                        isNeutral={stats.count === 0}
+                      >
                         {stats.count > 0 ? `${stats.count}회` : "-"}
                       </S.StatValue>
                     </S.Td>
@@ -125,19 +165,69 @@ export default function PlayerDetailClient({ player, gameRecords, allLogItemName
                   <S.GameName>게임당 평균</S.GameName>
                 </S.Td>
                 <S.Td highlight>
-                  <S.StatValue isPositive={averageScore >= 0}>{averageScore.toFixed(1)}점</S.StatValue>
+                  <S.StatValue isPositive={averageScore >= 0}>
+                    {averageScore.toFixed(1)}점
+                  </S.StatValue>
+                </S.Td>
+                <S.Td highlight>
+                  <S.StatValue
+                    isPositive={averageEfficiency > 0}
+                    isNeutral={averageEfficiency === 0}
+                  >
+                    {averageEfficiency.toFixed(1)}
+                  </S.StatValue>
                 </S.Td>
                 {allLogItemNames.map((name) => {
                   const stats = averageStats[name] || { count: 0, score: 0 };
                   return (
                     <S.Td key={name} highlight>
-                      <S.StatValue isPositive={stats.count > 0} isNeutral={stats.count === 0}>
+                      <S.StatValue
+                        isPositive={stats.count > 0}
+                        isNeutral={stats.count === 0}
+                      >
                         {stats.count > 0 ? `${stats.count.toFixed(1)}회` : "-"}
                       </S.StatValue>
                     </S.Td>
                   );
                 })}
               </S.AverageRow>
+              {displayRecords.map((record) => (
+                <tr key={record.gameId}>
+                  <S.Td isFirst>
+                    <S.GameName>{record.gameName}</S.GameName>
+                    <div>{record.gameDate}</div>
+                  </S.Td>
+                  <S.Td>
+                    <S.StatValue
+                      isPositive={record.totalScore > 0}
+                      isNeutral={record.totalScore === 0}
+                    >
+                      {record.totalScore}점
+                    </S.StatValue>
+                  </S.Td>
+                  <S.Td>
+                    <S.StatValue
+                      isPositive={record.efficiency > 0}
+                      isNeutral={record.efficiency === 0}
+                    >
+                      {record.efficiency.toFixed(1)}
+                    </S.StatValue>
+                  </S.Td>
+                  {allLogItemNames.map((name) => {
+                    const stat = record.logs.find((log) => log.name === name);
+                    return (
+                      <S.Td key={name}>
+                        <S.StatValue
+                          isPositive={(stat?.count ?? 0) > 0}
+                          isNeutral={!stat}
+                        >
+                          {stat ? `${stat.count}회` : "-"}
+                        </S.StatValue>
+                      </S.Td>
+                    );
+                  })}
+                </tr>
+              ))}
             </tbody>
           </S.Table>
         </S.TableContainer>

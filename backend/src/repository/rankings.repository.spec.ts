@@ -20,12 +20,26 @@ const createRepository = () => {
 };
 
 describe('RankingsRepository.aggregateRankings', () => {
-  test('삭제된 게임을 제외한다', async () => {
+  test('완료된 경기만 집계한다', async () => {
     const { repository, qb } = createRepository();
 
     await repository.aggregateRankings(1);
 
-    expect(qb.andWhere).toHaveBeenCalledWith("game.status != 'DELETED'");
+    expect(qb.andWhere).toHaveBeenCalledWith("game.status = 'FINISHED'");
+  });
+
+  test('출전 경기 수는 실제 로그가 있는 완료 경기의 distinct 개수로 집계한다', async () => {
+    const { repository, qb } = createRepository();
+    qb.getRawMany.mockResolvedValue([{ playerId: '3', gamesPlayed: '2' }]);
+
+    const result = await repository.aggregateLoggedGamesPlayed(1);
+
+    expect(qb.addSelect).toHaveBeenCalledWith(
+      'COUNT(DISTINCT log.gameId)',
+      'gamesPlayed',
+    );
+    expect(qb.andWhere).toHaveBeenCalledWith("game.status = 'FINISHED'");
+    expect(result).toEqual([{ playerId: 3, gamesPlayed: 2 }]);
   });
 
   test('seasonId를 주면 시즌 조건을 추가한다', async () => {

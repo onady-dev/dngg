@@ -5,10 +5,17 @@ import {
   RankingPlayer,
   RankingsResponse,
 } from './rankings.types';
+import {
+  computeEfficiency,
+  isScoringStat,
+  roundEfficiency,
+} from 'src/common/efficiency';
 
 // 득점 종합 항목의 가상 id (실제 logitem이 아니다)
 const SCORING_ITEM_ID = -1;
 const SCORING_ITEM_NAME = '득점';
+const EFFICIENCY_ITEM_ID = -2;
+const EFFICIENCY_ITEM_NAME = '공헌도(EFF)';
 
 // 랭킹 목록에 노출하지 않는 항목. 득점 종합에는 포함된다.
 const isHiddenItem = (name: string) => name.includes('자유투');
@@ -64,7 +71,7 @@ export function computeRankings(input: ComputeInput): RankingsResponse {
       number: r.backnumber,
       score: 0,
     };
-    entry.score += r.valueSum;
+    if (isScoringStat(r.logitemName)) entry.score += r.valueSum;
     scoreByPlayer.set(r.playerId, entry);
   });
 
@@ -88,6 +95,33 @@ export function computeRankings(input: ComputeInput): RankingsResponse {
   const rankings = Array.from(itemsById.values());
   const hasScore = scoringPlayers.some((p) => (p.totalScore ?? 0) > 0);
 
+  const rowsByPlayer = new Map<number, RankingAggRow[]>();
+  rows.forEach((row) => {
+    const playerRows = rowsByPlayer.get(row.playerId) ?? [];
+    playerRows.push(row);
+    rowsByPlayer.set(row.playerId, playerRows);
+  });
+  const efficiencyPlayers: RankingPlayer[] = [];
+  rowsByPlayer.forEach((playerRows, playerId) => {
+    const first = playerRows[0];
+    const games = gamesByPlayer.get(playerId) ?? 0;
+    const total = computeEfficiency(
+      playerRows.map((row) => ({
+        name: row.logitemName,
+        count: row.count,
+        valueSum: row.valueSum,
+      })),
+    );
+    efficiencyPlayers.push({
+      playerId,
+      playerName: first.playerName,
+      number: first.backnumber,
+      totalCount: total,
+      avgPerGame: games > 0 ? roundEfficiency(total / games) : 0,
+      gamesPlayed: games,
+    });
+  });
+
   return {
     rankings: hasScore
       ? [
@@ -97,8 +131,24 @@ export function computeRankings(input: ComputeInput): RankingsResponse {
             value: 1,
             players: scoringPlayers,
           },
+          {
+            id: EFFICIENCY_ITEM_ID,
+            name: EFFICIENCY_ITEM_NAME,
+            value: 1,
+            players: efficiencyPlayers,
+          },
           ...rankings,
         ]
-      : rankings,
+      : efficiencyPlayers.length > 0
+        ? [
+            {
+              id: EFFICIENCY_ITEM_ID,
+              name: EFFICIENCY_ITEM_NAME,
+              value: 1,
+              players: efficiencyPlayers,
+            },
+            ...rankings,
+          ]
+        : rankings,
   };
 }

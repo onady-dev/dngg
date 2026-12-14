@@ -104,12 +104,12 @@ export class LogRepository extends Repository<Log> {
     playerId: number,
     seasonId?: number | null,
   ): Promise<Log[] | null> {
-    const where: Record<string, unknown> = { playerId };
+    const gameWhere: Record<string, unknown> = { status: 'FINISHED' };
     if (seasonId !== undefined && seasonId !== null) {
-      where.game = { seasonId: Number(seasonId) };
+      gameWhere.seasonId = Number(seasonId);
     }
     return this.logRepository.find({
-      where,
+      where: { playerId, game: gameWhere },
       relations: ['logitem', 'player', 'game'],
       withDeleted: true,
     });

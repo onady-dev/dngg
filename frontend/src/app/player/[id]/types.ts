@@ -9,6 +9,7 @@ export interface GameRecord {
     value: number;
   }[];
   totalScore: number;
+  efficiency: number;
 }
 
 export interface Player {
@@ -72,7 +73,11 @@ export interface PlayerTeamImpact {
   record: { wins: number; draws: number; losses: number };
   winRate: number | null;
   recentForm: GameResultLetter[];
-  streak: { current: number; currentType: GameResultLetter | null; best: number };
+  streak: {
+    current: number;
+    currentType: GameResultLetter | null;
+    best: number;
+  };
   avgTeamScore: number;
   avgOpponentScore: number;
   avgMargin: number;

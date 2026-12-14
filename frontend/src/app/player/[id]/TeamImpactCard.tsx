@@ -8,7 +8,11 @@ interface Props {
   impact: PlayerTeamImpact | null;
 }
 
-const RESULT_TEXT: Record<GameResultLetter, string> = { W: "승", D: "무", L: "패" };
+const RESULT_TEXT: Record<GameResultLetter, string> = {
+  W: "승",
+  D: "무",
+  L: "패",
+};
 
 function WinRateGauge({ value }: { value: number }) {
   const r = 34;
@@ -18,7 +22,14 @@ function WinRateGauge({ value }: { value: number }) {
   return (
     <S.GaugeWrap>
       <svg width="88" height="88" viewBox="0 0 88 88" aria-hidden>
-        <circle cx="44" cy="44" r={r} fill="none" stroke="#e2e8f0" strokeWidth="8" />
+        <circle
+          cx="44"
+          cy="44"
+          r={r}
+          fill="none"
+          stroke="#e2e8f0"
+          strokeWidth="8"
+        />
         <circle
           cx="44"
           cy="44"
@@ -67,7 +78,11 @@ export default function TeamImpactCard({ impact }: Props) {
       ? `현재 ${streak.current}${streak.currentType === "W" ? "연승" : streak.currentType === "L" ? "연패" : "연속 무"}`
       : null;
 
-  const maxImpact = Math.max(pts.avgPointsInWins ?? 0, pts.avgPointsInLosses ?? 0, 1);
+  const maxImpact = Math.max(
+    pts.avgPointsInWins ?? 0,
+    pts.avgPointsInLosses ?? 0,
+    1,
+  );
 
   return (
     <S.Card>
@@ -160,7 +175,7 @@ export default function TeamImpactCard({ impact }: Props) {
           <S.AbilityItem>
             <S.AbilityName>종합 기여 지수 (EFF)</S.AbilityName>
             <S.AbilityVal>
-              {ability.effPerGame}
+              {ability.effPerGame.toFixed(1)}
               <small>/ 게임</small>
             </S.AbilityVal>
           </S.AbilityItem>
@@ -178,25 +193,37 @@ export default function TeamImpactCard({ impact }: Props) {
               <S.BarRow>
                 <S.BarLabel>승리 시</S.BarLabel>
                 <S.BarTrack>
-                  <S.BarFill pct={((pts.avgPointsInWins ?? 0) / maxImpact) * 100} />
+                  <S.BarFill
+                    pct={((pts.avgPointsInWins ?? 0) / maxImpact) * 100}
+                  />
                 </S.BarTrack>
                 <S.BarValue>
-                  {pts.avgPointsInWins !== null ? `${pts.avgPointsInWins}점` : "-"}
+                  {pts.avgPointsInWins !== null
+                    ? `${pts.avgPointsInWins}점`
+                    : "-"}
                 </S.BarValue>
               </S.BarRow>
               <S.BarRow>
                 <S.BarLabel>패배 시</S.BarLabel>
                 <S.BarTrack>
-                  <S.BarFill pct={((pts.avgPointsInLosses ?? 0) / maxImpact) * 100} />
+                  <S.BarFill
+                    pct={((pts.avgPointsInLosses ?? 0) / maxImpact) * 100}
+                  />
                 </S.BarTrack>
                 <S.BarValue>
-                  {pts.avgPointsInLosses !== null ? `${pts.avgPointsInLosses}점` : "-"}
+                  {pts.avgPointsInLosses !== null
+                    ? `${pts.avgPointsInLosses}점`
+                    : "-"}
                 </S.BarValue>
               </S.BarRow>
             </>
           )}
         </S.AbilityGrid>
-        <S.Caption>EFF = 득점＋리바＋어시＋스틸＋블록－턴오버－파울 (게임당, 미스슛 미기록 간이 지표)</S.Caption>
+        <S.Caption>
+          EFF =
+          득점×1.0＋리바운드×0.8＋어시스트×1.5＋스틸×2.0＋블록×2.0－파울×1.0
+          (게임당)
+        </S.Caption>
       </S.Section>
 
       {/* 케미 */}
@@ -209,7 +236,8 @@ export default function TeamImpactCard({ impact }: Props) {
                 <S.MateRank>{i + 1}</S.MateRank>
                 <S.MateName>{m.name}</S.MateName>
                 <S.MateRecord>
-                  {m.wins}승 {m.draws > 0 ? `${m.draws}무 ` : ""}{m.losses}패
+                  {m.wins}승 {m.draws > 0 ? `${m.draws}무 ` : ""}
+                  {m.losses}패
                 </S.MateRecord>
                 <S.MateRate>{m.winRate}%</S.MateRate>
               </S.MateRow>

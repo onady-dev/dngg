@@ -11,7 +11,6 @@ import { InGamePlayer } from 'src/entities/InGamePlayer.entity';
 import { GameSummary, Player } from './types';
 import { assertIdsInGroup, findOwnedGame } from 'src/common/group-access';
 import { RankingsRepository } from 'src/repository/rankings.repository';
-import { AbilityRepository } from 'src/repository/ability.repository';
 import { computeRankings } from './rankings.util';
 import { RankingsResponse } from './rankings.types';
 
@@ -22,7 +21,6 @@ export class LogService {
     private readonly gameRepository: GameRepository,
     private readonly dataSource: DataSource,
     private readonly rankingsRepository: RankingsRepository,
-    private readonly abilityRepository: AbilityRepository,
   ) {}
 
   // 대상 게임이 요청자의 소속 그룹 소유인지 검증하고 게임을 반환한다.
@@ -139,7 +137,7 @@ export class LogService {
   ): Promise<RankingsResponse> {
     const [rows, gamesPlayed] = await Promise.all([
       this.rankingsRepository.aggregateRankings(groupId, seasonId),
-      this.abilityRepository.aggregateGamesPlayed(groupId, seasonId),
+      this.rankingsRepository.aggregateLoggedGamesPlayed(groupId, seasonId),
     ]);
     return computeRankings({ rows, gamesPlayed });
   }
@@ -167,14 +165,16 @@ export class LogService {
       this.logRepository.findLastLogByGameId(log.gameId),
     ]);
 
-    const rosterPlayer = await this.dataSource.getRepository(InGamePlayer).findOne({
-      where: {
-        groupId: userGroupId,
-        gameId: log.gameId,
-        playerId: log.playerId,
-        active: true,
-      },
-    });
+    const rosterPlayer = await this.dataSource
+      .getRepository(InGamePlayer)
+      .findOne({
+        where: {
+          groupId: userGroupId,
+          gameId: log.gameId,
+          playerId: log.playerId,
+          active: true,
+        },
+      });
     if (!rosterPlayer) {
       throw new HttpException(
         '현재 경기 명단에 포함된 선수만 기록할 수 있습니다.',
@@ -194,10 +194,12 @@ export class LogService {
     const created = await this.logRepository.createLog(logInstance);
     // A recorded event is definitive evidence that the player took part.
     if (!rosterPlayer.participated) {
-      await this.dataSource.getRepository(InGamePlayer).update(
-        { groupId: userGroupId, gameId: log.gameId, playerId: log.playerId },
-        { participated: true },
-      );
+      await this.dataSource
+        .getRepository(InGamePlayer)
+        .update(
+          { groupId: userGroupId, gameId: log.gameId, playerId: log.playerId },
+          { participated: true },
+        );
     }
     return created;
   }
