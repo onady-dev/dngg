@@ -11,6 +11,13 @@ import { track } from "@/lib/analytics";
 
 const COACHMARK_STORAGE_KEY = "record_coachmark_seen";
 
+// 뒤로가기로 기록 화면을 나간 경기 표시. 다시 들어오면 쿼터 휴식 후 복귀로 보고
+// 다음 쿼터로 넘긴다. 탭 단위로만 기억하도록 sessionStorage를 쓴다.
+const leftByBackKey = (gameId: string | number) => `record_left_by_back:${gameId}`;
+// 자동 전환은 정규 쿼터(1~3Q → 다음 쿼터)까지만 한다. 4Q 이후 재진입은
+// 경기 종료 확인인 경우가 많아 연장으로 자동 진입시키지 않는다.
+const AUTO_ADVANCE_LAST_QUARTER = 4;
+
 // 쿼터 번호 표시: 1~4는 nQ, 5부터는 연장1, 연장2…
 const formatQuarter = (q: number | null | undefined) => {
   const quarter = q ?? 1;
@@ -765,6 +772,22 @@ const CoachmarkBox = styled.div`
   }
 `;
 
+const QuarterNoticeBox = styled(CoachmarkBox)`
+  text-align: center;
+
+  p {
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: #374151;
+    margin-bottom: 1.25rem;
+  }
+
+  button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+`;
+
 export default function RecordPage() {
   const router = useRouter();
   const params = useParams();
@@ -786,6 +809,9 @@ export default function RecordPage() {
   const isCompactLandscape = useCompactLandscape();
   const [quarterExpanded, setQuarterExpanded] = useState(false);
   const optimisticLogIdRef = useRef(-1);
+  // 뒤로가기 후 재진입으로 쿼터가 넘어갔을 때 띄우는 안내. 확인 전에는 기록 입력을 막는다.
+  const [quarterNotice, setQuarterNotice] = useState<number | null>(null);
+  const resumeCheckedRef = useRef(false);
 
   // 가로 모드에서 헤더와 기록 패널은 둘 다 position: fixed로 화면에 고정되는데,
   // 기록 패널을 헤더 바로 아래에 놓으려면 헤더의 실제 높이가 필요하다.
@@ -967,6 +993,45 @@ export default function RecordPage() {
     }
   }, [params.id]);
 
+  // 뒤로가기(화면의 < 버튼, 브라우저/안드로이드 뒤로가기)로 나가는 순간을 표시해 둔다.
+  // 언마운트 cleanup이 아니라 popstate로 잡는 이유: 개발 모드 StrictMode의
+  // 가짜 언마운트에서도 cleanup이 돌아 첫 진입부터 쿼터가 넘어가 버린다.
+  const markLeftByBack = () => {
+    if (!params.id) return;
+    sessionStorage.setItem(leftByBackKey(String(params.id)), "1");
+  };
+
+  useEffect(() => {
+    if (!params.id) return;
+    window.addEventListener("popstate", markLeftByBack);
+    return () => window.removeEventListener("popstate", markLeftByBack);
+  }, [params.id]);
+
+  // 뒤로가기로 나갔다가 다시 들어오면 다음 쿼터로 넘기고 안내를 띄운다.
+  useEffect(() => {
+    if (!game || resumeCheckedRef.current) return;
+    resumeCheckedRef.current = true;
+
+    const key = leftByBackKey(game.id);
+    if (!sessionStorage.getItem(key)) return;
+    sessionStorage.removeItem(key);
+
+    if (!canRecord || game.status !== "IN_PROGRESS") return;
+    const current = game.currentQuarter ?? 1;
+    if (current >= AUTO_ADVANCE_LAST_QUARTER) return;
+    // 현재 쿼터에 기록이 하나도 없으면 실수로 나갔다 온 것으로 보고 넘기지 않는다.
+    const hasLogsInCurrent = (game.logs ?? []).some(
+      (log) => (log.quarter ?? 1) === current,
+    );
+    if (!hasLogsInCurrent) return;
+
+    const next = current + 1;
+    setQuarterNotice(next);
+    handleQuarterChange(next).then((ok) => {
+      if (!ok) setQuarterNotice(null);
+    });
+  }, [game, canRecord]);
+
   // Team edits can happen in another tab or device while this screen is open.
   useEffect(() => {
     if (!params.id || !game || game.status !== 'IN_PROGRESS') return;
@@ -999,6 +1064,7 @@ export default function RecordPage() {
     }
   };
   const handlePlayerSelect = (playerId: number, team: 'home' | 'away') => {
+    if (quarterNotice !== null) return;
     if (!canRecord) {
       showToast(
         user
@@ -1020,7 +1086,7 @@ export default function RecordPage() {
   };
 
   const handleLogItemSelect = (logItemId: number) => {
-    if (isRecording) return;
+    if (isRecording || quarterNotice !== null) return;
     setSelectedLogItem(selectedLogItem === logItemId ? null : logItemId);
 
     if (selectedLogItem !== logItemId) {
@@ -1143,7 +1209,7 @@ export default function RecordPage() {
 
   // 실행 취소
   const handleUndo = async () => {
-    if (isRecording) return;
+    if (isRecording || quarterNotice !== null) return;
     if (!game || !game.logs || game.logs.length === 0) return;
     if (!canRecord) {
       showToast(
@@ -1180,16 +1246,16 @@ export default function RecordPage() {
     setIsTeamPositionSwapped(!isTeamPositionSwapped);
   };
 
-  const handleQuarterChange = async (quarter: number) => {
+  const handleQuarterChange = async (quarter: number): Promise<boolean> => {
     if (
       !game ||
       !canRecord ||
       game.status !== 'IN_PROGRESS' ||
       quarter === (game.currentQuarter ?? 1)
     )
-      return;
+      return false;
     // 연속 탭으로 인한 쿼터 변경 요청 경합을 막기 위한 in-flight 가드
-    if (isChangingQuarter) return;
+    if (isChangingQuarter) return false;
     setIsChangingQuarter(true);
     try {
       await api.patch(`/game/${game.id}/quarter`, { quarter }, {
@@ -1198,9 +1264,11 @@ export default function RecordPage() {
         },
       });
       setGame(prev => (prev ? { ...prev, currentQuarter: quarter } : prev));
+      return true;
     } catch (error) {
       console.error("쿼터 변경에 실패했습니다:", error);
       showToast("쿼터 변경에 실패했습니다. 다시 시도해주세요.", "error");
+      return false;
     } finally {
       setIsChangingQuarter(false);
     }
@@ -1234,9 +1302,35 @@ export default function RecordPage() {
           </CoachmarkBox>
         </CoachmarkOverlay>
       )}
+      {quarterNotice !== null && (
+        // 바깥 영역 클릭으로는 닫히지 않는다 — 확인 버튼을 눌러야 기록할 수 있다.
+        <CoachmarkOverlay>
+          <QuarterNoticeBox role="alertdialog" aria-modal="true" aria-labelledby="quarter-notice-title">
+            <h3 id="quarter-notice-title">{formatQuarter(quarterNotice)} 시작</h3>
+            <p>
+              기록 화면에 다시 들어와 <strong>{formatQuarter(quarterNotice)}</strong>로 넘어갔습니다.
+              <br />
+              확인을 누르면 {formatQuarter(quarterNotice)} 기록을 입력할 수 있습니다.
+            </p>
+            <button
+              onClick={() => setQuarterNotice(null)}
+              disabled={isChangingQuarter}
+              autoFocus
+            >
+              {isChangingQuarter ? "쿼터 변경 중..." : "확인"}
+            </button>
+          </QuarterNoticeBox>
+        </CoachmarkOverlay>
+      )}
       <Container className="full-height">
       {/* 아이콘만 남으므로 스크린리더용 이름을 aria-label로 따로 준다 */}
-      <BackButton onClick={() => router.back()} aria-label="뒤로 가기">
+      <BackButton
+        onClick={() => {
+          markLeftByBack();
+          router.back();
+        }}
+        aria-label="뒤로 가기"
+      >
         {'<'}
       </BackButton>
       <GameInfoHeader ref={headerRef}>
