@@ -7,6 +7,7 @@ export type Player = {
   name: string;
   backnumber: number;
   totalScore: number;
+  efficiency: number;
   logItem: LogItem;
 };
 

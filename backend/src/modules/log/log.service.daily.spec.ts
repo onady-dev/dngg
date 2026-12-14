@@ -81,6 +81,31 @@ describe('LogService.getLogByDaily', () => {
     expect(result).toHaveLength(1);
     expect(result[0].id).toBe(100);
   });
+
+  test('선수별 일일 공헌도(EFF)를 동일한 공식으로 계산한다', async () => {
+    const stats = [
+      { id: 301, name: '2점', value: 2 },
+      { id: 302, name: '리바운드', value: 1 },
+      { id: 303, name: '어시스트', value: 1 },
+      { id: 304, name: '스틸', value: 1 },
+      { id: 305, name: '블락', value: 1 },
+      { id: 306, name: '파울', value: 1 },
+    ];
+    const dailyLogs = [stats[0], stats[0], ...stats.slice(1)].map(
+      (logitem, index) =>
+        makeLog({
+          id: index + 1,
+          logitemId: logitem.id,
+          logitem,
+        }),
+    );
+    const { service } = createService({ dailyLogs });
+
+    const result = await service.getLogByDaily('2026-07-18', 1);
+
+    expect(result).toHaveLength(1);
+    expect(result[0].efficiency).toBe(9.3);
+  });
 });
 
 describe('LogService.getDailyDates', () => {

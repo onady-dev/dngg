@@ -9,6 +9,7 @@ export interface PlayerRecord {
   name: string;
   backnumber: number;
   totalScore: number;
+  efficiency: number;
   logItem: {
     [id: number]: { id: number; name: string; value: number; count: number };
   };

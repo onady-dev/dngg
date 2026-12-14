@@ -13,6 +13,7 @@ import { assertIdsInGroup, findOwnedGame } from 'src/common/group-access';
 import { RankingsRepository } from 'src/repository/rankings.repository';
 import { computeRankings } from './rankings.util';
 import { RankingsResponse } from './rankings.types';
+import { computeEfficiency } from 'src/common/efficiency';
 
 @Injectable()
 export class LogService {
@@ -46,6 +47,7 @@ export class LogService {
         name: log.player.name,
         backnumber: Number(log.player.backnumber),
         totalScore: (getPlayerMap?.totalScore || 0) + log.logitem.value,
+        efficiency: 0,
         logItem: {
           ...getPlayerMap?.logItem,
           [log.logitemId]: {
@@ -58,7 +60,16 @@ export class LogService {
         },
       });
     });
-    return Array.from(playerMap.values());
+    return Array.from(playerMap.values()).map((player) => ({
+      ...player,
+      efficiency: computeEfficiency(
+        Object.values(player.logItem).map((item) => ({
+          name: item.name,
+          count: item.count,
+          valueSum: item.value,
+        })),
+      ),
+    }));
   }
 
   async getDailyDates(groupId: number) {

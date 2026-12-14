@@ -5,7 +5,7 @@ import Link from 'next/link';
 import styled from 'styled-components';
 import { LogItemDef, PlayerRecord } from '../types';
 
-type SortKey = 'total' | number; // number = logitemId
+type SortKey = 'total' | 'efficiency' | number; // number = logitemId
 
 interface SortState {
   key: SortKey;
@@ -49,7 +49,9 @@ const RecordsTable = ({ records, logItems, loading }: Props) => {
     const compare = (a: PlayerRecord, b: PlayerRecord) =>
       sort.key === 'total'
         ? a.totalScore - b.totalScore
-        : count(a, sort.key as number) - count(b, sort.key as number);
+        : sort.key === 'efficiency'
+          ? a.efficiency - b.efficiency
+          : count(a, sort.key as number) - count(b, sort.key as number);
     base.sort((a, b) =>
       sort.direction === 'desc' ? compare(b, a) : compare(a, b),
     );
@@ -83,6 +85,9 @@ const RecordsTable = ({ records, logItems, loading }: Props) => {
           <tr>
             <Th isRank>#</Th>
             <Th isFirst>선수</Th>
+            <Th clickable onClick={() => toggleSort('efficiency')}>
+              공헌도(EFF){sortIndicator('efficiency')}
+            </Th>
             <Th clickable onClick={() => toggleSort('total')}>
               득점{sortIndicator('total')}
             </Th>
@@ -107,6 +112,14 @@ const RecordsTable = ({ records, logItems, loading }: Props) => {
                   <PlayerLink href={`/player/${record.id}`}>
                     {record.name}
                   </PlayerLink>
+                </Td>
+                <Td topThree={topThree}>
+                  <StatValue
+                    isPositive={record.efficiency > 0}
+                    isNeutral={record.efficiency === 0}
+                  >
+                    {record.efficiency.toFixed(1)}
+                  </StatValue>
                 </Td>
                 <Td topThree={topThree}>
                   <StatValue isPositive={record.totalScore >= 0}>
