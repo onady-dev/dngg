@@ -24,23 +24,28 @@ const RANK_COL_WIDTH = '3rem';
 const RecordsTable = ({ records, logItems, loading }: Props) => {
   const [sort, setSort] = useState<SortState | null>(null);
 
-  // 순위는 정렬 상태와 무관하게 totalScore 내림차순 기준 공동 순위(1-2-2-4)로 고정
+  // 순위는 정렬 상태와 무관하게 공헌도 내림차순 기준 공동 순위(1-2-2-4)로 고정
   const rankById = useMemo(() => {
-    const byTotal = [...records].sort((a, b) => b.totalScore - a.totalScore);
+    const byEfficiency = [...records].sort(
+      (a, b) => b.efficiency - a.efficiency,
+    );
     const map = new Map<number, number>();
-    let prevScore: number | null = null;
+    let prevEfficiency: number | null = null;
     let prevRank = 0;
-    byTotal.forEach((record, i) => {
-      const rank = record.totalScore === prevScore ? prevRank : i + 1;
+    byEfficiency.forEach((record, i) => {
+      const rank =
+        record.efficiency === prevEfficiency ? prevRank : i + 1;
       map.set(record.id, rank);
-      prevScore = record.totalScore;
+      prevEfficiency = record.efficiency;
       prevRank = rank;
     });
     return map;
   }, [records]);
 
   const sorted = useMemo(() => {
-    const base = [...records].sort((a, b) => b.totalScore - a.totalScore);
+    const base = [...records].sort(
+      (a, b) => b.efficiency - a.efficiency,
+    );
     if (!sort) {
       return base;
     }
