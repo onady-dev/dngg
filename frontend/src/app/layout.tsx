@@ -21,6 +21,9 @@ const siteUrl = process.env.NEXT_PUBLIC_API_URL
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
+  alternates: {
+    canonical: "/",
+  },
   applicationName: "DN.GG",
   title: {
     default: "농구 기록 앱 DN.GG | 동호회 경기 기록·통계",
