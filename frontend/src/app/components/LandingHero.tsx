@@ -1,6 +1,9 @@
 "use client";
 
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { track } from "@/lib/analytics";
+import { useGroupStore } from "../stores/groupStore";
 import * as S from "../styles/LandingStyles";
 
 // 에셋은 가명화한 로컬 DB에서 새로 캡처해 public/landing/에 커밋한 것이다(Task 1 참고).
@@ -51,6 +54,27 @@ const structuredData = {
 };
 
 export default function LandingHero() {
+  const router = useRouter();
+  const [isExploring, setIsExploring] = useState(false);
+
+  // 살펴보기: 경기 수가 가장 많은 그룹을 골라 랭킹 화면을 보여준다.
+  // /group/all은 경기 수 내림차순으로 정렬되어 오므로 첫 번째 그룹이 그 그룹이다.
+  const handleExplore = async () => {
+    if (isExploring) return;
+    setIsExploring(true);
+    track("landing_explore_click");
+    try {
+      const store = useGroupStore.getState();
+      if (store.groups.length === 0) await store.loadGroups();
+      const topGroup = useGroupStore.getState().groups[0];
+      if (!topGroup) return;
+      useGroupStore.getState().setSelectedGroup(topGroup.id);
+      router.push("/rankings");
+    } finally {
+      setIsExploring(false);
+    }
+  };
+
   return (
     <S.Container>
       <script
@@ -63,9 +87,18 @@ export default function LandingHero() {
           경기 중 득점·리바운드·어시스트를 바로 기록하세요. 농구 스탯과 선수 랭킹,
           6각 능력치가 자동으로 만들어집니다.
         </S.Subtitle>
-        <S.Cta href="/settings#signup" onClick={() => track("landing_cta_click")}>
-          무료로 시작하기
-        </S.Cta>
+        <S.CtaGroup>
+          <S.Cta href="/settings#signup" onClick={() => track("landing_cta_click")}>
+            무료로 시작하기
+          </S.Cta>
+          <S.SecondaryCta
+            type="button"
+            onClick={handleExplore}
+            disabled={isExploring}
+          >
+            살펴보기
+          </S.SecondaryCta>
+        </S.CtaGroup>
       </S.Hero>
 
       <S.FeatureList>

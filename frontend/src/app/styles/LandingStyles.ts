@@ -48,6 +48,34 @@ export const Cta = styled(Link)`
   }
 `;
 
+export const CtaGroup = styled.div`
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+`;
+
+export const SecondaryCta = styled.button`
+  display: inline-block;
+  padding: calc(0.875rem - 1px) 2rem;
+  background-color: white;
+  color: var(--primary-color);
+  border: 1px solid var(--primary-color);
+  border-radius: 0.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover {
+    background-color: #f5f5f5;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+`;
+
 export const FeatureList = styled.div`
   display: flex;
   flex-direction: column;
