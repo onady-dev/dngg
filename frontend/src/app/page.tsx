@@ -57,21 +57,6 @@ const InProgressBanner = styled(Link)`
   }
 `;
 
-const GuideButton = styled.a`
-  display: inline-block;
-  margin-top: 1rem;
-  padding: 0.5rem 1rem;
-  background-color: var(--primary-color);
-  color: white;
-  border-radius: 0.375rem;
-  font-size: 0.875rem;
-  font-weight: 600;
-
-  &:hover {
-    background-color: var(--hover-color);
-  }
-`;
-
 interface LogSummary {
   name: string;
   count: number;
@@ -413,25 +398,7 @@ export default function Home() {
   }
 
   if (!selectedGroup) {
-    // 계정이 없고 그룹도 안 고른 방문자에게만 소개 화면을 보여준다.
-    // 비로그인 사용자도 헤더에서 그룹을 고르면 기록을 볼 수 있으므로(/group/all이 공개 API),
-    // !user를 이 블록 바깥에서 검사하면 그 경로가 막힌다.
-    if (!user) {
-      return <LandingHero />;
-    }
-    return (
-      <S.NoGroupContainer>
-        <S.NoGroupContent>
-          <S.NoGroupTitle>그룹을 선택해주세요</S.NoGroupTitle>
-          <S.NoGroupText>
-            상단의 그룹 선택 메뉴에서 원하는 그룹을 선택하면 해당 그룹의 게임 기록을 볼 수 있습니다.
-            경기 기록·선수 관리 등 쓰기 기능은 로그인 후 이용할 수 있습니다.
-          </S.NoGroupText>
-          <S.UpArrow>↑</S.UpArrow>
-          <GuideButton href="/manual/index.html">📖 처음이신가요? 사용 가이드 보기</GuideButton>
-        </S.NoGroupContent>
-      </S.NoGroupContainer>
-    );
+    return <LandingHero />;
   }
 
   if (loading) {
