@@ -10,6 +10,13 @@ import * as S from "../styles/LandingStyles";
 // variant "card"는 능력치 공유 카드다. 스크린샷과 비율이 달라 자르지 않고 렌더한다.
 const FEATURES = [
   {
+    src: "/landing/ability.png",
+    alt: "선수 능력치 공유 카드 — 6각 레이더 차트와 dn.gg 워터마크",
+    title: "6각 능력치",
+    body: "선수마다 능력치 카드가 만들어지고 링크 하나로 공유됩니다.",
+    variant: "card",
+  },
+  {
     src: "/landing/record.png",
     alt: "경기 기록 화면 — 선수별 득점·리바운드·어시스트를 터치로 기록하는 모습",
     title: "실시간 터치 기록",
@@ -22,13 +29,6 @@ const FEATURES = [
     title: "자동 랭킹",
     body: "기록이 쌓이면 팀 랭킹이 저절로 정리됩니다.",
     variant: "shot",
-  },
-  {
-    src: "/landing/ability.png",
-    alt: "선수 능력치 공유 카드 — 6각 레이더 차트와 dn.gg 워터마크",
-    title: "6각 능력치",
-    body: "선수마다 능력치 카드가 만들어지고 링크 하나로 공유됩니다.",
-    variant: "card",
   },
 ] as const;
 
