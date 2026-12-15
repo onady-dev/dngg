@@ -9,6 +9,7 @@ import { ToastProvider } from "./components/ui/Toast";
 import { ConfirmProvider } from "./components/ui/ConfirmDialog";
 import { Providers } from "./providers";
 import AnalyticsProvider from "./components/AnalyticsProvider";
+import GroupRouteGuard from "./components/GroupRouteGuard";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -96,7 +97,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <ToastProvider>
               <ConfirmProvider>
                 <Header />
-                <main>{children}</main>
+                <main>
+                  <GroupRouteGuard>{children}</GroupRouteGuard>
+                </main>
                 <InstallPrompt />
               </ConfirmProvider>
             </ToastProvider>
