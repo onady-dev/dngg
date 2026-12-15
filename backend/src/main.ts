@@ -16,7 +16,13 @@ async function bootstrap() {
   app.useLogger(app.get(WINSTON_MODULE_NEST_PROVIDER));
 
   app.enableCors({
-    origin: ['https://dngg.one', 'http://dngg.one', 'http://localhost:3011', 'http://192.168.0.16:3011'],
+    origin: [
+      'https://dngg.one',
+      'https://www.dngg.one',
+      'http://dngg.one',
+      'http://localhost:3011',
+      'http://192.168.0.16:3011',
+    ],
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
     credentials: true,
     allowedHeaders: [
