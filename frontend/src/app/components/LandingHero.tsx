@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { track } from "@/lib/analytics";
 import { useGroupStore } from "../stores/groupStore";
+import { useConfirm } from "./ui/ConfirmDialog";
 import * as S from "../styles/LandingStyles";
 
 // 에셋은 가명화한 로컬 DB에서 새로 캡처해 public/landing/에 커밋한 것이다(Task 1 참고).
@@ -55,7 +56,24 @@ const structuredData = {
 
 export default function LandingHero() {
   const router = useRouter();
+  const confirm = useConfirm();
   const [isExploring, setIsExploring] = useState(false);
+
+  // 무료로 시작하기: 가입 전에 계정 구조(그룹당 1계정)와 기록 권한(로그인 필요)을
+  // 먼저 안내한다. 팀원마다 계정을 만들려는 오해를 막기 위해서다.
+  // href는 JS 없이도 가입 화면으로 가도록 그대로 둔다.
+  const handleStart = async (event: React.MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    track("landing_cta_click");
+    const ok = await confirm({
+      title: "시작하기 전에 확인해 주세요",
+      message:
+        "• 계정은 팀·동호회(그룹)마다 하나만 만들면 됩니다.\n  팀원 각자가 가입할 필요는 없어요.\n• 경기 기록 입력은 로그인한 상태에서만 할 수 있습니다.\n  기록 조회와 랭킹은 로그인 없이도 볼 수 있어요.",
+      confirmText: "회원가입하기",
+      cancelText: "닫기",
+    });
+    if (ok) router.push("/settings#signup");
+  };
 
   // 살펴보기: 경기 수가 가장 많은 그룹을 골라 랭킹 화면을 보여준다.
   // /group/all은 경기 수 내림차순으로 정렬되어 오므로 첫 번째 그룹이 그 그룹이다.
@@ -88,7 +106,7 @@ export default function LandingHero() {
           6각 능력치가 자동으로 만들어집니다.
         </S.Subtitle>
         <S.CtaGroup>
-          <S.Cta href="/settings#signup" onClick={() => track("landing_cta_click")}>
+          <S.Cta href="/settings#signup" onClick={handleStart}>
             무료로 시작하기
           </S.Cta>
           <S.SecondaryCta
