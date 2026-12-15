@@ -167,7 +167,9 @@ export const GroupButtonText = styled.span<{ $isPlaceholder: boolean }>`
   font-weight: ${({ $isPlaceholder }) => ($isPlaceholder ? 400 : 600)};
 `;
 
-export const ChevronIcon = styled.svg<{ $isOpen: boolean }>`
+export const ChevronIcon = styled.svg.attrs({ viewBox: "0 0 24 24" })<{
+  $isOpen: boolean;
+}>`
   width: 16px;
   height: 16px;
   flex: 0 0 auto;
@@ -231,7 +233,7 @@ export const SearchBox = styled.div`
   }
 `;
 
-export const SearchIcon = styled.svg`
+export const SearchIcon = styled.svg.attrs({ viewBox: "0 0 24 24" })`
   width: 17px;
   height: 17px;
   flex: 0 0 auto;
@@ -294,7 +296,7 @@ export const GroupOption = styled.button<{ $isSelected: boolean }>`
   }
 `;
 
-export const CheckIcon = styled.svg`
+export const CheckIcon = styled.svg.attrs({ viewBox: "0 0 24 24" })`
   width: 17px;
   height: 17px;
   flex: 0 0 auto;
