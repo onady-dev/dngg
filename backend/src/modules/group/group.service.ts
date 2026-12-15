@@ -70,7 +70,7 @@ export class GroupService implements OnModuleInit {
   // 뒤로 이 응답은 사실상 아이디 목록이므로, 화면이 쓰는 id/name만 남기고
   // 결제·과금 필드(customerKey, freeGamesUsed)는 내보내지 않는다.
   async getAllGroups(): Promise<{ id: number; name: string }[]> {
-    const groups = await this.groupRepository.findAll();
+    const groups = await this.groupRepository.findSelectableGroups();
     return groups.map(({ id, name }) => ({ id, name }));
   }
 

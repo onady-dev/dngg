@@ -10,6 +10,7 @@ const makeService = () => {
     createGroup: jest.fn(),
     softDeleteById: jest.fn().mockResolvedValue(undefined),
     findAll: jest.fn().mockResolvedValue([]),
+    findSelectableGroups: jest.fn().mockResolvedValue([]),
   };
   const subscriptionService = {
     cancelForGroup: jest.fn().mockResolvedValue(undefined),
@@ -162,20 +163,16 @@ describe('GroupService.getAllGroups', () => {
   // 화면이 쓰는 id/name만 남기고 결제·과금 필드는 내보내지 않는다.
   test('id와 name만 반환한다', async () => {
     const { service, groupRepository } = makeService();
-    groupRepository.findAll.mockResolvedValue([
+    groupRepository.findSelectableGroups.mockResolvedValue([
       {
         id: 1,
         name: '월요농구',
-        isDeleted: false,
-        freeGamesUsed: 3,
-        customerKey: 'secret-customer-key',
+        gameCount: 12,
       },
       {
         id: 2,
         name: '수요농구',
-        isDeleted: false,
-        freeGamesUsed: 0,
-        customerKey: null,
+        gameCount: 3,
       },
     ]);
 
@@ -192,7 +189,7 @@ describe('GroupService.getAllGroups', () => {
 
   test('그룹이 없으면 빈 배열을 반환한다', async () => {
     const { service, groupRepository } = makeService();
-    groupRepository.findAll.mockResolvedValue([]);
+    groupRepository.findSelectableGroups.mockResolvedValue([]);
 
     await expect(service.getAllGroups()).resolves.toEqual([]);
   });

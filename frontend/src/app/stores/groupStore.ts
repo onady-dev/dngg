@@ -17,13 +17,33 @@ interface GroupState {
   deleteGroup: (groupId: number) => Promise<void>;
 }
 
-const STORAGE_KEY = 'selectedGroupId';
+const STORAGE_KEY = "selectedGroupId";
 
 // localStorage에서 마지막 선택한 그룹 ID 가져오기
 const getStoredGroupId = (): number | null => {
   if (typeof window === "undefined") return null;
   const storedId = localStorage.getItem(STORAGE_KEY);
   return storedId ? Number(storedId) : null;
+};
+
+const reconcileSelectedGroup = (
+  groups: Group[],
+  selectedGroup: number | null,
+) => {
+  if (!selectedGroup || groups.some((group) => group.id === selectedGroup)) {
+    return selectedGroup;
+  }
+
+  // 휴면 그룹은 공개 선택 목록에서 빠지지만, 로그인한 그룹장은 새 경기를
+  // 만들어 다시 활성화할 수 있어야 하므로 자신의 그룹 선택은 유지한다.
+  if (useAuthStore.getState().user?.groupId === selectedGroup) {
+    return selectedGroup;
+  }
+
+  if (typeof window !== "undefined") {
+    localStorage.removeItem(STORAGE_KEY);
+  }
+  return null;
 };
 
 export const useGroupStore = create<GroupState>((set) => ({
@@ -39,12 +59,19 @@ export const useGroupStore = create<GroupState>((set) => ({
     }
     set({ selectedGroup: groupId });
   },
-  setGroups: (groups) => set({ groups }),
+  setGroups: (groups) =>
+    set((state) => ({
+      groups,
+      selectedGroup: reconcileSelectedGroup(groups, state.selectedGroup),
+    })),
   loadGroups: async () => {
     try {
       const response = await api.get("/group/all");
       const groups = response.data;
-      set({ groups });
+      set((state) => ({
+        groups,
+        selectedGroup: reconcileSelectedGroup(groups, state.selectedGroup),
+      }));
     } catch (error) {
       console.error("그룹 목록을 불러오는데 실패했습니다:", error);
     }
