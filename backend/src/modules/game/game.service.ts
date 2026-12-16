@@ -202,7 +202,10 @@ export class GameService {
   }
 
   // 경기의 시즌을 결정한다.
-  // 신규 경기(existingSeasonId === undefined)는 그룹의 현재 시즌을 스냅샷으로 복사하고,
+  // 신규 경기(existingSeasonId === undefined)는 그룹의 현재 시즌을 스냅샷으로 복사한다.
+  // 현재 시즌이 지정돼 있지 않으면 그룹에서 가장 최근에 만든 시즌으로 배정하고
+  // (관리자가 현재 시즌을 지정하지 않아 경기가 시즌 미지정으로 쌓이는 것을 막는다),
+  // 시즌이 하나도 없으면 null이다. 관리자가 지정한 현재 시즌은 항상 우선한다.
   // 기존 경기를 덮어쓰는 경우에는 원래 seasonId를 그대로 유지한다.
   // seasonId를 DTO에서 받지 않는 이유: 클라이언트가 임의 시즌에 경기를 꽂을 수 있다.
   private async resolveSeasonId(
@@ -216,7 +219,15 @@ export class GameService {
     const group = (await manager.findOne(Group, {
       where: { id: Number(groupId) },
     })) as Group | null;
-    return group?.currentSeasonId ?? null;
+    if (!group) return null;
+    if (group.currentSeasonId !== null && group.currentSeasonId !== undefined) {
+      return group.currentSeasonId;
+    }
+    const latest = (await manager.findOne(Season, {
+      where: { groupId: Number(groupId) },
+      order: { createdAt: 'DESC', id: 'DESC' },
+    })) as Season | null;
+    return latest?.id ?? null;
   }
 
   async getGameById(id: number) {
