@@ -112,7 +112,8 @@ export default async function Image({ params }: { params: { id: string } }) {
               {name}
             </div>
             {ranked ? (
-              <>
+              // next/og(satori)는 Fragment 자식을 세로로 쌓지 않아 명시적인 column div로 감싼다.
+              <div style={{ display: "flex", flexDirection: "column" }}>
                 <div
                   style={{
                     display: "flex",
@@ -146,7 +147,7 @@ export default async function Image({ params }: { params: { id: string } }) {
                     {`그룹 ${contribution!.poolSize}명 중 ${contribution!.rank}위`}
                   </div>
                 </div>
-              </>
+              </div>
             ) : (
               <div style={{ display: "flex", fontSize: 30, color: MUTED, marginTop: 20 }}>
                 아직 경기 기록이 부족해요
