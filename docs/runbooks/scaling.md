@@ -395,7 +395,7 @@ aws ec2 authorize-security-group-ingress --group-id sg-035e49b91ab5412e2 --regio
 - 풀 40에서도 요청의 약 1.5%가 5초를 넘는다(`/api/group/all` 위주). 풀을 더 올려서
   해결되는지, 아니면 그 엔드포인트 자체가 무거운지 확인이 필요하다.
 
-- **오래된 docker 이미지가 계속 쌓인다.** 배포 워크플로의 `docker image prune -f`는
+- **(해결) 오래된 docker 이미지가 계속 쌓이던 문제.** 배포 워크플로의 `docker image prune -f`는
   dangling 이미지만 지우고 `sha-<커밋>` 태그가 붙은 구버전은 남긴다. 2026-08-10에
   26개(11GB)가 쌓여 디스크가 70%였고, 정리 후 34%가 됐다. 약 2주에 11GB 속도라
   방치하면 두 달 안에 찬다.
@@ -413,7 +413,9 @@ aws ec2 authorize-security-group-ingress --group-id sg-035e49b91ab5412e2 --regio
   ```
   (현재 배포본과 직전 버전을 남긴다. 더 이전으로 롤백해야 하면 Docker Hub에서 다시 받는다.)
 
-  근본 해결은 `deploy.yml`의 정리 단계를 태그된 구버전까지 회수하도록 고치는 것이다.
+  2026-12-16에 43개가 쌓여 디스크가 100%에 도달했다. 이후 `deploy.yml`의
+  `Remove old images` 단계가 배포마다 서비스별 최신 2개만 남기고 자동 정리한다.
+  위 명령은 이 단계가 실패했을 때의 수동 대안이다.
 
 ### 보안·설정 관련 (2026-08-10 작업 중 발견, 이번 범위 밖)
 

@@ -196,3 +196,26 @@ jobs:
             sleep 10
             curl -sf http://127.0.0.1:3010/health/ready > /dev/null && echo "backend OK"
             curl -sfI http://127.0.0.1:3000 > /dev/null && echo "frontend OK"
+
+      # `docker image prune -f`는 dangling 이미지만 지워 sha 태그가 붙은 구버전이 계속 쌓인다
+      # (2026-12-16 디스크 100% 도달). 서비스별 최신 2개(현재·직전)와 사용 중인 이미지만
+      # 남긴다. 그 이전 버전으로 롤백할 때는 Docker Hub에서 다시 받는다.
+      # 헬스체크 통과 후에만 실행하며, 정리 실패가 배포 실패로 이어지지 않게 한다.
+      - name: Remove old images
+        continue-on-error: true
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            set -eu
+            in_use=$(docker ps -a --format '{{.Image}}')
+            for repo in onady/dngg-backend onady/dngg-frontend; do
+              docker images "$repo" --format '{{.Repository}}:{{.Tag}}' | grep -v '<none>' | tail -n +3 |
+              while read -r image; do
+                if echo "$in_use" | grep -qxF "$image"; then continue; fi
+                docker rmi "$image"
+              done
+            done
+            df -h /
