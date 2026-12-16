@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  Patch,
   ParseIntPipe,
   Post,
   Query,
@@ -16,6 +17,7 @@ import {
   GetLogByDailyRequestDto,
   GetDailyDatesRequestDto,
   GetRankingsRequestDto,
+  PatchLogRequestDto,
   PostLogRequestDto,
 } from './log.request.dto';
 import { Player } from 'src/entities/Player.entity';
@@ -81,6 +83,16 @@ export class LogController {
   ) {
     assertSameGroup(req.user.groupId, log.groupId);
     return this.logService.createLog(log, req.user.groupId);
+  }
+
+  @Patch('/:id')
+  @UseGuards(AuthGuard('jwt'))
+  async updateLog(
+    @Request() req,
+    @Param('id', ParseIntPipe) id: number,
+    @Body(ValidationPipe) dto: PatchLogRequestDto,
+  ) {
+    return this.logService.updateLog(id, dto, req.user.groupId);
   }
 
   @Delete('/game/:id/undo')

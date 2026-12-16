@@ -58,6 +58,13 @@ export class GameRepository extends Repository<Game> {
         id,
       },
       relations: ['inGamePlayers', 'logs', 'inGamePlayers.player'],
+      // ORDER BY가 없으면 Postgres는 행의 물리적 위치 순으로 돌려준다.
+      // 기록 입력 시 participated를 UPDATE하면 그 행이 테이블 뒤로 옮겨져
+      // 기록 화면의 선수 배치가 바뀌었다 — 명단과 로그 순서를 고정한다.
+      order: {
+        inGamePlayers: { playerId: 'ASC' },
+        logs: { sequence: 'ASC', id: 'ASC' },
+      },
       withDeleted: true,
     });
   }

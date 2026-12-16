@@ -16,6 +16,16 @@ export class PostLogRequestDto {
   logitemId: number;
 }
 
+// 기록 화면에서 이미 입력한 기록의 선수·항목을 고친다. 바꿀 값만 보낸다.
+export class PatchLogRequestDto {
+  @IsOptional()
+  @IsNumber()
+  playerId?: number;
+  @IsOptional()
+  @IsNumber()
+  logitemId?: number;
+}
+
 export class GetLogByDailyRequestDto {
   @IsNotEmpty()
   @IsString()

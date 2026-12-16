@@ -30,6 +30,16 @@ import { getFreeGameLimit } from '../subscription/subscription.config';
 import { AppSetting } from '../../entities/AppSetting.entity';
 import { MONETIZATION_STARTED_KEY } from '../admin/admin.constants';
 
+const rosterByName = (inGamePlayers: InGamePlayer[], team: 'home' | 'away') =>
+  inGamePlayers
+    .filter((player) => player.team === team && player.player)
+    .map((player) => ({
+      ...player.player!,
+      active: player.active,
+      participated: player.participated,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ko') || a.id - b.id);
+
 @Injectable()
 export class GameService {
   constructor(
@@ -220,20 +230,9 @@ export class GameService {
       date: game.date,
       homeTeamName: game.homeTeamName,
       awayTeamName: game.awayTeamName,
-      homePlayers: game.inGamePlayers
-        .filter((player) => player.team === 'home' && player.player)
-        .map((player) => ({
-          ...player.player,
-          active: player.active,
-          participated: player.participated,
-        })),
-      awayPlayers: game.inGamePlayers
-        .filter((player) => player.team === 'away' && player.player)
-        .map((player) => ({
-          ...player.player,
-          active: player.active,
-          participated: player.participated,
-        })),
+      // 기록 화면의 선수 버튼 배치가 매번 같도록 이름순(동명이인은 id순)으로 고정한다.
+      homePlayers: rosterByName(game.inGamePlayers, 'home'),
+      awayPlayers: rosterByName(game.inGamePlayers, 'away'),
       logs: game.logs,
       currentQuarter: game.currentQuarter,
       status: game.status,

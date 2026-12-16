@@ -2,7 +2,7 @@ import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { DataSource, In } from 'typeorm';
 import { LogRepository } from 'src/repository/log.repository';
 import { GameRepository } from 'src/repository/game.repository';
-import { PostLogRequestDto } from './log.request.dto';
+import { PatchLogRequestDto, PostLogRequestDto } from './log.request.dto';
 import { plainToInstance } from 'class-transformer';
 import { Log } from 'src/entities/Log.entity';
 import { Player as PlayerEntity } from 'src/entities/Player.entity';
@@ -235,6 +235,64 @@ export class LogService {
         );
     }
     return created;
+  }
+
+  // 이미 입력한 기록의 선수나 항목을 고친다. 순번(sequence)과 쿼터는 그대로 둔다.
+  async updateLog(
+    logId: number,
+    dto: PatchLogRequestDto,
+    userGroupId: number,
+  ) {
+    const log = await this.logRepository.findLogById(logId);
+    if (!log) {
+      throw new HttpException('수정할 기록을 찾을 수 없습니다.', HttpStatus.NOT_FOUND);
+    }
+    // 로그의 groupId가 아니라 게임의 실제 소유 그룹으로 검증한다.
+    await this.assertGameInGroup(log.gameId, userGroupId);
+
+    const fields: { playerId?: number; logitemId?: number } = {};
+    if (dto.playerId !== undefined && dto.playerId !== log.playerId) {
+      // 기록 입력과 같은 규칙: 현재 경기 명단에 있는 선수만 허용한다.
+      const rosterPlayer = await this.dataSource
+        .getRepository(InGamePlayer)
+        .findOne({
+          where: {
+            groupId: userGroupId,
+            gameId: log.gameId,
+            playerId: dto.playerId,
+            active: true,
+          },
+        });
+      if (!rosterPlayer) {
+        throw new HttpException(
+          '현재 경기 명단에 포함된 선수만 기록할 수 있습니다.',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      fields.playerId = dto.playerId;
+      if (!rosterPlayer.participated) {
+        await this.dataSource
+          .getRepository(InGamePlayer)
+          .update(
+            { groupId: userGroupId, gameId: log.gameId, playerId: dto.playerId },
+            { participated: true },
+          );
+      }
+    }
+    if (dto.logitemId !== undefined && dto.logitemId !== log.logitemId) {
+      await assertIdsInGroup(
+        this.dataSource.getRepository(Logitem),
+        [dto.logitemId],
+        userGroupId,
+        '다른 그룹의 기록 항목은 사용할 수 없습니다.',
+      );
+      fields.logitemId = dto.logitemId;
+    }
+
+    if (Object.keys(fields).length > 0) {
+      await this.logRepository.updateLog(logId, fields);
+    }
+    return { ...log, ...fields };
   }
 
   async undoLastLog(gameId: number, userGroupId: number) {

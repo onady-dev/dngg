@@ -181,4 +181,15 @@ export class LogRepository extends Repository<Log> {
   async createLog(log: Log) {
     return this.logRepository.save(log);
   }
+
+  async findLogById(id: number): Promise<Log | null> {
+    return this.logRepository.findOne({ where: { id } });
+  }
+
+  async updateLog(
+    id: number,
+    fields: Partial<Pick<Log, 'playerId' | 'logitemId'>>,
+  ): Promise<void> {
+    await this.logRepository.update(id, fields);
+  }
 }
