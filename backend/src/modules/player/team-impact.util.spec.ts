@@ -344,6 +344,7 @@ describe('computeTeamImpact', () => {
     expect(out.games[0]).toEqual({
       gameId: 3,
       date: '2026-07-03',
+      team: 'home',
       result: 'L',
       myScore: 8,
       oppScore: 14,

@@ -18,7 +18,6 @@ import * as S from "./styles/ReportStyles";
 interface PlayerDetailClientProps {
   player: Player;
   gameRecords: GameRecord[];
-  allLogItemNames: string[];
   contribution: PlayerContribution | null;
   teamImpact: PlayerTeamImpact | null;
 }
@@ -28,7 +27,6 @@ interface PlayerDetailClientProps {
 export default function PlayerDetailClient({
   player,
   gameRecords,
-  allLogItemNames,
   contribution,
   teamImpact,
 }: PlayerDetailClientProps) {
@@ -75,7 +73,6 @@ export default function PlayerDetailClient({
         <RecentGamesCard
           records={gameRecords}
           summaries={teamImpact?.games ?? []}
-          logItemNames={allLogItemNames}
         />
     </>
   );

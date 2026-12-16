@@ -371,9 +371,58 @@ export const RowEnd = styled.span<{ $big?: boolean }>`
   font-weight: ${({ $big }) => ($big ? 900 : 700)};
 `;
 
-export const TableWrap = styled.div`
-  margin-top: 12px;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
+/* 최근 경기 행 */
+export const GameMeta = styled.div`
+  font-size: 12px;
+  color: #64748b;
+`;
+
+export const Matchup = styled.div`
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 2px;
+  min-width: 0;
+`;
+
+export const TeamName = styled.span<{ $mine: boolean }>`
+  font-size: 15px;
+  font-weight: ${({ $mine }) => ($mine ? 800 : 500)};
+  color: ${({ $mine }) => ($mine ? ACCENT : "#334155")};
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+`;
+
+export const MatchScore = styled.span`
+  flex: none;
+  font-size: 15px;
+  font-weight: 900;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+`;
+
+export const StatLine = styled.div`
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #64748b;
+  word-break: keep-all;
+`;
+
+export const PointsEnd = styled.div`
+  flex: none;
+  text-align: right;
+
+  strong {
+    display: block;
+    font-size: 20px;
+    font-weight: 900;
+    line-height: 1.1;
+  }
+  small {
+    font-size: 11px;
+    color: #64748b;
+  }
 `;

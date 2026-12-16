@@ -388,6 +388,7 @@ export function computeTeamImpact(input: {
     games: [...results].reverse().map((r) => ({
       gameId: r.gameId,
       date: r.date,
+      team: r.team,
       result: r.result,
       myScore: r.myScore,
       oppScore: r.oppScore,

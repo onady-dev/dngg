@@ -3,6 +3,8 @@ export interface GameRecord {
   gameId: number;
   gameName: string;
   gameDate: string;
+  homeTeamName: string;
+  awayTeamName: string;
   logs: {
     name: string;
     count: number;
@@ -108,6 +110,8 @@ export interface PlayerTeamImpact {
 export interface GameSummary {
   gameId: number;
   date: string;
+  // 선수의 소속 팀. 구버전 백엔드 응답에는 없을 수 있다.
+  team?: "home" | "away";
   result: GameResultLetter;
   myScore: number;
   oppScore: number;

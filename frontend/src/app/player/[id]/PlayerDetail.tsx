@@ -61,7 +61,6 @@ export default function PlayerDetail({ params }: PlayerDetailProps) {
   const [error, setError] = useState<string | null>(null);
   const [player, setPlayer] = useState<any>(null);
   const [gameRecords, setGameRecords] = useState<GameRecord[]>([]);
-  const [allLogItemNames, setAllLogItemNames] = useState<string[]>([]);
   const [contribution, setContribution] =
     useState<PlayerContribution | null>(null);
   const [teamImpact, setTeamImpact] = useState<PlayerTeamImpact | null>(null);
@@ -139,11 +138,9 @@ export default function PlayerDetail({ params }: PlayerDetailProps) {
       try {
         setLoading(true);
 
-        const [logsResponse, logItemsResponse] = await Promise.all([
-          api.get(withSeasonQuery(`/log/player/${playerId}`, selection)),
-          api.get(`/logitem?groupId=${groupId}`),
-        ]);
-        const allLogItems = logItemsResponse.data;
+        const logsResponse = await api.get(
+          withSeasonQuery(`/log/player/${playerId}`, selection),
+        );
 
         // 게임별로 로그 그룹화
         const logsByGame = new Map<number, PlayerLog[]>();
@@ -188,6 +185,8 @@ export default function PlayerDetail({ params }: PlayerDetailProps) {
           records.push({
             gameId: gameInfo.id,
             gameName: `${gameInfo.homeTeamName || "홈"} vs ${gameInfo.awayTeamName || "원정"}`,
+            homeTeamName: gameInfo.homeTeamName || "홈",
+            awayTeamName: gameInfo.awayTeamName || "원정",
             gameDate: gameInfo.date,
             logs: Array.from(logSummary.entries()).map(([name, stats]) => ({
               name,
@@ -215,7 +214,6 @@ export default function PlayerDetail({ params }: PlayerDetailProps) {
         );
 
         setGameRecords(sortedRecords);
-        setAllLogItemNames(allLogItems.map((item: LogItem) => item.name));
 
         // 팀 공헌 지수는 실패해도 나머지 렌더에 영향 없도록 독립 처리
         // (구버전 백엔드엔 엔드포인트가 없어 404 → 카드만 축소된다)
@@ -322,7 +320,6 @@ export default function PlayerDetail({ params }: PlayerDetailProps) {
           <PlayerDetailClient
             player={player}
             gameRecords={gameRecords}
-            allLogItemNames={allLogItemNames}
             contribution={contribution}
             teamImpact={teamImpact}
           />

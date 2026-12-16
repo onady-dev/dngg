@@ -83,6 +83,8 @@ export interface PlayerTeamImpact {
 export interface GameSummary {
   gameId: number;
   date: string;
+  // 대상 선수의 소속 팀(home|away). myScore가 이 팀의 점수다.
+  team: 'home' | 'away';
   result: 'W' | 'D' | 'L';
   myScore: number;
   oppScore: number;
