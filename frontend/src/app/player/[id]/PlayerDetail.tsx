@@ -30,10 +30,12 @@ interface PlayerLog {
   playerId: number;
   logitemId: number;
   logitem: LogItem;
+  // Game 엔티티에는 이름 컬럼이 없다 — 표시명은 팀 이름으로 만든다.
   game: {
     id: number;
-    name: string;
     date: string;
+    homeTeamName: string | null;
+    awayTeamName: string | null;
   };
 }
 
@@ -185,7 +187,7 @@ export default function PlayerDetail({ params }: PlayerDetailProps) {
 
           records.push({
             gameId: gameInfo.id,
-            gameName: gameInfo.name,
+            gameName: `${gameInfo.homeTeamName || "홈"} vs ${gameInfo.awayTeamName || "원정"}`,
             gameDate: gameInfo.date,
             logs: Array.from(logSummary.entries()).map(([name, stats]) => ({
               name,
@@ -203,10 +205,13 @@ export default function PlayerDetail({ params }: PlayerDetailProps) {
           });
         });
 
-        // 날짜 순으로 정렬
+        // 최신순 정렬. 같은 날 여러 경기(쿼터·라운드)는 나중에 만든 경기(id 큰 쪽)가
+        // 먼저 오도록 gameId로 2차 정렬한다 — 서버는 오래된 순으로 주므로 날짜만으로
+        // 정렬하면 같은 날 경기가 거꾸로 보인다(백엔드 team-impact games와 같은 기준).
         const sortedRecords = records.sort(
           (a: GameRecord, b: GameRecord) =>
-            new Date(b.gameDate).getTime() - new Date(a.gameDate).getTime(),
+            new Date(b.gameDate).getTime() - new Date(a.gameDate).getTime() ||
+            b.gameId - a.gameId,
         );
 
         setGameRecords(sortedRecords);

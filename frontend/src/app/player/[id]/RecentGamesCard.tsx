@@ -24,6 +24,12 @@ function statLine(record: GameRecord): string {
   return [`${record.totalScore}점`, ...others].join(" · ");
 }
 
+// "2026-08-12" → "08/12"
+const shortDate = (date: string) => {
+  const m = /^\d{4}-(\d{2})-(\d{2})/.exec(date);
+  return m ? `${m[1]}/${m[2]}` : date;
+};
+
 export default function RecentGamesCard({ records, summaries, logItemNames }: Props) {
   const [open, setOpen] = useState(false);
   if (records.length === 0) return null;
@@ -41,7 +47,9 @@ export default function RecentGamesCard({ records, summaries, logItemNames }: Pr
               {g ? RESULT_TEXT[g.result] : "–"}
             </S.ResultBadge>
             <S.RowMain>
-              <S.RowTitle>{r.gameName}</S.RowTitle>
+              <S.RowTitle>
+                {shortDate(r.gameDate)} {r.gameName}
+              </S.RowTitle>
               <S.RowSub>{statLine(r)}</S.RowSub>
             </S.RowMain>
             <S.RowEnd>{g ? `${g.myScore} : ${g.oppScore}` : "진행 중"}</S.RowEnd>
