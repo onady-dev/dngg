@@ -63,13 +63,13 @@ describe('RankingsRepository.aggregateRankings', () => {
     expect(seasonCalls).toHaveLength(0);
   });
 
-  test('소프트 삭제된 선수 기록도 포함한다', async () => {
+  test('삭제 처리(소프트 삭제)된 선수는 랭킹에서 제외한다', async () => {
     const { repository, qb } = createRepository();
 
     await repository.aggregateRankings(1);
 
-    expect(qb.withDeleted).toHaveBeenCalled();
     expect(qb.innerJoin).toHaveBeenCalledWith('log.player', 'player');
+    expect(qb.andWhere).toHaveBeenCalledWith('player.deletedAt IS NULL');
   });
 
   test('logitem.id 오름차순으로 정렬해 카드 순서를 고정한다', async () => {

@@ -20,7 +20,10 @@ export class RankingsRepository {
     private readonly logRepository: Repository<Log>,
   ) {}
 
-  // (선수 x 기록항목) 집계. 완료 경기만 포함하고 소프트 삭제 선수 기록은 포함한다.
+  // (선수 x 기록항목) 집계. 완료 경기만 포함하고 소프트 삭제(삭제 처리)된 선수는 랭킹에서 뺀다.
+  // 랭킹 카드(승점·공헌도·득점·기록 항목)는 모두 이 행에서 선수 목록을 만들므로 여기서
+  // 제외하면 전 카드에서 사라진다. 팀 스코어·승패 판정(aggregateMatchScores)은 삭제 선수
+  // 로그를 계속 포함하므로 남은 선수들의 승점은 바뀌지 않는다.
   // seasonId가 없으면 전체(시즌 미지정 경기 포함)를 집계한다.
   async aggregateRankings(
     groupId: number,
@@ -41,7 +44,9 @@ export class RankingsRepository {
       .addSelect('COUNT(*)', 'count')
       .addSelect('SUM(logitem.value)', 'valueSum')
       .where('log.groupId = :groupId', { groupId: Number(groupId) })
-      .andWhere("game.status = 'FINISHED'");
+      .andWhere("game.status = 'FINISHED'")
+      // withDeleted()가 조인 대상의 소프트 삭제 필터까지 끄므로 명시적으로 거른다.
+      .andWhere('player.deletedAt IS NULL');
 
     if (seasonId !== undefined && seasonId !== null) {
       query.andWhere('game.seasonId = :seasonId', {
