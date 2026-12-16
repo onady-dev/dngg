@@ -52,3 +52,30 @@ describe('PlayerService.getPlayerTeamImpact', () => {
     expect(teamImpactRepository.findFinishedGames).not.toHaveBeenCalled();
   });
 });
+
+describe('PlayerService.getPlayerContribution', () => {
+  it('그룹·시즌의 완료 경기 참가자와 팀 스코어로 팀 공헌 지수를 계산한다', async () => {
+    const teamImpactRepository = {
+      findGroupFinishedParticipants: jest.fn().mockResolvedValue([
+        { gameId: 1, playerId: 1, team: 'home', date: '2026-07-08' },
+        { gameId: 1, playerId: 2, team: 'away', date: '2026-07-08' },
+      ]),
+      aggregateTeamByItem: jest.fn().mockResolvedValue([
+        { gameId: 1, team: 'home', name: '2점', count: 6, valueSum: 12 },
+        { gameId: 1, team: 'away', name: '2점', count: 5, valueSum: 10 },
+      ]),
+    };
+    const service = new PlayerService(
+      { findById: jest.fn().mockResolvedValue({ id: 1, groupId: 7 }) } as any,
+      {} as any,
+      {} as any,
+      teamImpactRepository as any,
+    );
+    const result = await service.getPlayerContribution(1, 3);
+    expect(
+      teamImpactRepository.findGroupFinishedParticipants,
+    ).toHaveBeenCalledWith(7, 3);
+    expect(teamImpactRepository.aggregateTeamByItem).toHaveBeenCalledWith([1]);
+    expect(result).toMatchObject({ playerId: 1, groupId: 7, hasData: true, rank: 1, poolSize: 2 });
+  });
+});

@@ -16,6 +16,8 @@ import { PlayerAbility } from './ability.types';
 import { TeamImpactRepository } from 'src/repository/team-impact.repository';
 import { computeTeamImpact } from './team-impact.util';
 import { PlayerTeamImpact } from './team-impact.types';
+import { computeContribution } from './contribution.util';
+import { PlayerContribution } from './contribution.types';
 
 @Injectable()
 export class PlayerService {
@@ -109,6 +111,31 @@ export class PlayerService {
       teamAgg,
       selfAgg,
       roster,
+      targetPlayerId: id,
+      groupId,
+    });
+  }
+
+  // 팀 공헌 지수: 승패·출석 기반 6축을 그룹 내 상대평가한다(종목 무관).
+  async getPlayerContribution(
+    id: number,
+    seasonId?: number,
+  ): Promise<PlayerContribution> {
+    const player = await this.playerRepository.findById(id);
+    if (!player) {
+      throw new NotFoundException('선수를 찾을 수 없습니다.');
+    }
+    const groupId = player.groupId;
+    const participants =
+      await this.teamImpactRepository.findGroupFinishedParticipants(
+        groupId,
+        seasonId,
+      );
+    const gameIds = [...new Set(participants.map((p) => p.gameId))];
+    const teamAgg = await this.teamImpactRepository.aggregateTeamByItem(gameIds);
+    return computeContribution({
+      participants,
+      teamAgg,
       targetPlayerId: id,
       groupId,
     });

@@ -59,7 +59,8 @@ export interface TeammateChemistry {
 }
 
 export interface ContributionShare {
-  key: "scoring" | "assist" | "rebound" | "defense";
+  // 농구: scoring|assist|rebound|defense, 커스텀 그룹: `item:<기록 항목 이름>`
+  key: string;
   label: string;
   share: number | null;
   present: boolean;
@@ -100,4 +101,44 @@ export interface PlayerTeamImpact {
   };
   impact: { avgPointsInWins: number | null; avgPointsInLosses: number | null };
   bestTeammates: TeammateChemistry[];
+  // 완료 경기별 결과(최신순). 구버전 백엔드 응답에는 없을 수 있다.
+  games?: GameSummary[];
+}
+
+export interface GameSummary {
+  gameId: number;
+  date: string;
+  result: GameResultLetter;
+  myScore: number;
+  oppScore: number;
+  myPoints: number;
+}
+
+export type ContributionAxisKey =
+  | "win"
+  | "clutch"
+  | "margin"
+  | "momentum"
+  | "chemistry"
+  | "attendance";
+
+export interface ContributionAxis {
+  key: ContributionAxisKey;
+  label: string;
+  score: number | null; // 40~99 환산 점수
+  groupAvgScore: number | null;
+  raw: number | null;
+}
+
+// GET /player/:id/contribution — 팀 공헌 지수(승패·출석 기반, 종목 무관)
+export interface PlayerContribution {
+  playerId: number;
+  groupId: number;
+  hasData: boolean;
+  poolSize: number;
+  ovr: number | null;
+  rank: number | null;
+  attendance: { played: number; total: number };
+  closeMargin: number;
+  axes: ContributionAxis[];
 }

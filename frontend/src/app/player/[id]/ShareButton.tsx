@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { track } from "@/lib/analytics";
 import { showGlobalToast } from "@/lib/toastBus";
-import * as S from "./styles/PlayerDetailStyles";
+import * as S from "./styles/ReportStyles";
 
 interface ShareButtonProps {
   playerId: number;
@@ -18,6 +18,7 @@ export default function ShareButton({ playerId }: ShareButtonProps) {
     try {
       // 링크만 공유한다(메시지 텍스트 없음). 받는 앱(카톡/밴드 등)이 이 페이지의
       // og:image(능력치 카드)를 썸네일 미리보기로 자동 표시한다.
+      // utm_campaign은 마케팅 지표 연속성을 위해 기존 값(ability)을 유지한다.
       const url = `${window.location.origin}/player/${playerId}?utm_source=share&utm_medium=link&utm_campaign=ability`;
 
       if (navigator.share) {
@@ -42,8 +43,8 @@ export default function ShareButton({ playerId }: ShareButtonProps) {
   };
 
   return (
-    <S.ShareButton onClick={handleShare} disabled={busy} aria-label="능력치 링크 공유">
-      {busy ? "준비 중…" : "🔗 능력치 공유"}
-    </S.ShareButton>
+    <S.PrimaryButton onClick={handleShare} disabled={busy} aria-label="선수 리포트 링크 공유">
+      {busy ? "준비 중…" : "리포트 공유하기"}
+    </S.PrimaryButton>
   );
 }

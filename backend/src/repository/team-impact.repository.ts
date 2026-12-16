@@ -9,6 +9,7 @@ import {
   SelfAggRow,
   RosterRow,
 } from 'src/modules/player/team-impact.types';
+import { GroupParticipantRow } from 'src/modules/player/contribution.types';
 
 @Injectable()
 export class TeamImpactRepository {
@@ -46,6 +47,42 @@ export class TeamImpactRepository {
     const rows = await query.getRawMany();
     return rows.map((r) => ({
       gameId: Number(r.gameId),
+      team: r.team,
+      date: String(r.date),
+    }));
+  }
+
+  // 팀 공헌 지수용: 그룹의 완료 경기에 실제 로그를 남긴 (경기 x 선수 x 팀) 전체.
+  // 소프트 삭제 선수도 포함한다(과거 경기 판정·출석 분모 유지). 하드 삭제로
+  // playerId가 비어 있는 행은 제외한다.
+  async findGroupFinishedParticipants(
+    groupId: number,
+    seasonId?: number | null,
+  ): Promise<GroupParticipantRow[]> {
+    const query = this.logRepository.manager
+      .createQueryBuilder(InGamePlayer, 'igp')
+      .innerJoin('igp.game', 'game')
+      .select('igp.gameId', 'gameId')
+      .addSelect('igp.playerId', 'playerId')
+      .addSelect('igp.team', 'team')
+      .addSelect("TO_CHAR(game.date, 'YYYY-MM-DD')", 'date')
+      .where('game.groupId = :groupId', { groupId })
+      .andWhere("game.status = 'FINISHED'")
+      .andWhere('igp.playerId IS NOT NULL')
+      .andWhere(
+        'EXISTS (SELECT 1 FROM log player_log WHERE player_log."gameId" = igp."gameId" AND player_log."playerId" = igp."playerId")',
+      );
+
+    if (seasonId !== undefined && seasonId !== null) {
+      query.andWhere('game.seasonId = :seasonId', {
+        seasonId: Number(seasonId),
+      });
+    }
+
+    const rows = await query.getRawMany();
+    return rows.map((r) => ({
+      gameId: Number(r.gameId),
+      playerId: Number(r.playerId),
       team: r.team,
       date: String(r.date),
     }));

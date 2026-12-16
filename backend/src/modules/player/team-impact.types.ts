@@ -35,7 +35,9 @@ export interface TeammateChemistry {
   winRate: number;
 }
 export interface ContributionShare {
-  key: 'scoring' | 'assist' | 'rebound' | 'defense';
+  // 농구 항목: scoring|assist|rebound|defense. 농구 항목이 없는 커스텀 그룹은
+  // 기록 항목 이름 그대로 `item:<이름>`.
+  key: string;
   label: string;
   share: number | null;
   present: boolean;
@@ -75,4 +77,14 @@ export interface PlayerTeamImpact {
   };
   impact: { avgPointsInWins: number | null; avgPointsInLosses: number | null };
   bestTeammates: TeammateChemistry[];
+  // 완료 경기별 결과(최신순)
+  games: GameSummary[];
+}
+export interface GameSummary {
+  gameId: number;
+  date: string;
+  result: 'W' | 'D' | 'L';
+  myScore: number;
+  oppScore: number;
+  myPoints: number;
 }

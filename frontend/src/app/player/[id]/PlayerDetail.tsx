@@ -6,7 +6,7 @@ import { api } from "@/lib/axios";
 import {
   GameRecord,
   GroupPlayer,
-  PlayerAbility,
+  PlayerContribution,
   PlayerTeamImpact,
 } from "./types";
 import PlayerDetailClient from "./PlayerDetailClient";
@@ -57,7 +57,8 @@ export default function PlayerDetail({ params }: PlayerDetailProps) {
   const [player, setPlayer] = useState<any>(null);
   const [gameRecords, setGameRecords] = useState<GameRecord[]>([]);
   const [allLogItemNames, setAllLogItemNames] = useState<string[]>([]);
-  const [ability, setAbility] = useState<PlayerAbility | null>(null);
+  const [contribution, setContribution] =
+    useState<PlayerContribution | null>(null);
   const [teamImpact, setTeamImpact] = useState<PlayerTeamImpact | null>(null);
   const [groupPlayers, setGroupPlayers] = useState<GroupPlayer[]>([]);
 
@@ -125,7 +126,7 @@ export default function PlayerDetail({ params }: PlayerDetailProps) {
     loadPlayerAndSeasons();
   }, [playerId]);
 
-  // 2단계: 선택된 시즌으로 기록·능력치·팀 기여도를 조회한다.
+  // 2단계: 선택된 시즌으로 기록·팀 공헌 지수·팀 기여도를 조회한다.
   useEffect(() => {
     if (!seasonsReady || groupId === null) return;
 
@@ -208,13 +209,14 @@ export default function PlayerDetail({ params }: PlayerDetailProps) {
         setGameRecords(sortedRecords);
         setAllLogItemNames(allLogItems.map((item: LogItem) => item.name));
 
-        // 능력치는 실패해도 나머지 렌더에 영향 없도록 독립 처리
+        // 팀 공헌 지수는 실패해도 나머지 렌더에 영향 없도록 독립 처리
+        // (구버전 백엔드엔 엔드포인트가 없어 404 → 카드만 축소된다)
         api
-          .get(withSeasonQuery(`/player/${playerId}/ability`, selection))
-          .then((res) => setAbility(res.data))
+          .get(withSeasonQuery(`/player/${playerId}/contribution`, selection))
+          .then((res) => setContribution(res.data))
           .catch((e) => {
-            console.error("Error fetching ability:", e);
-            setAbility(null);
+            console.error("Error fetching contribution:", e);
+            setContribution(null);
           });
 
         // 팀 기여도도 실패해도 나머지 렌더에 영향 없도록 독립 처리
@@ -311,7 +313,7 @@ export default function PlayerDetail({ params }: PlayerDetailProps) {
           player={player}
           gameRecords={gameRecords}
           allLogItemNames={allLogItemNames}
-          ability={ability}
+          contribution={contribution}
           teamImpact={teamImpact}
           groupPlayers={groupPlayers}
         />

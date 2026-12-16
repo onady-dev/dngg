@@ -26,11 +26,13 @@ export const CLOSE_MARGIN = 5;
 export const RECENT_FORM_LIMIT = 10;
 export const MIN_CHEMISTRY_GAMES = 3;
 export const MAX_CHEMISTRY = 3;
+export const MAX_CUSTOM_SHARES = 4;
 
 export type Result = MatchResult;
 
 export interface GameResult {
   gameId: number;
+  date: string;
   team: 'home' | 'away';
   myScore: number;
   oppScore: number;
@@ -75,6 +77,7 @@ export function buildGameResults(
     const result: Result = matchResult(myScore, oppScore);
     return {
       gameId: g.gameId,
+      date: g.date,
       team: g.team,
       myScore,
       oppScore,
@@ -240,6 +243,31 @@ export function computeContributions(
   const amount = (r: { count: number; valueSum: number }, useValue: boolean) =>
     useValue ? r.valueSum : r.count;
 
+  // 농구 항목이 하나도 없는 커스텀 그룹(킥·펀치 등)은 팀 기록이 많은
+  // 기록 항목 상위 MAX_CUSTOM_SHARES개를 그대로 비중 축으로 쓴다.
+  if (!cats.some((cat) => [...allNames].some((n) => cat.match(n)))) {
+    const teamCountByName = new Map<string, number>();
+    teamAgg
+      .filter((r) => myTeamByGame.get(r.gameId) === r.team)
+      .forEach((r) =>
+        teamCountByName.set(r.name, (teamCountByName.get(r.name) ?? 0) + r.count),
+      );
+    return [...teamCountByName.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, MAX_CUSTOM_SHARES)
+      .map(([name, teamTotal]) => {
+        const selfTotal = selfAgg
+          .filter((r) => r.name === name)
+          .reduce((s, r) => s + r.count, 0);
+        return {
+          key: `item:${name}`,
+          label: name,
+          share: teamTotal > 0 ? Math.round((selfTotal / teamTotal) * 100) : null,
+          present: true,
+        };
+      });
+  }
+
   return cats.map((cat) => {
     const present = [...allNames].some((n) => cat.match(n));
     const teamTotal = teamAgg
@@ -357,5 +385,13 @@ export function computeTeamImpact(input: {
     ability: computeAbility(selfAgg, finishedGames),
     impact: computeImpact(results),
     bestTeammates: computeChemistry(games, results, roster),
+    games: [...results].reverse().map((r) => ({
+      gameId: r.gameId,
+      date: r.date,
+      result: r.result,
+      myScore: r.myScore,
+      oppScore: r.oppScore,
+      myPoints: r.myPoints,
+    })),
   };
 }

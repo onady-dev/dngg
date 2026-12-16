@@ -339,5 +339,41 @@ describe('computeTeamImpact', () => {
       wins: 2,
       losses: 1,
     });
+    // 경기별 결과는 최신순
+    expect(out.games.map((g) => g.gameId)).toEqual([3, 2, 1]);
+    expect(out.games[0]).toEqual({
+      gameId: 3,
+      date: '2026-07-03',
+      result: 'L',
+      myScore: 8,
+      oppScore: 14,
+      myPoints: 0,
+    });
+    expect(out.games[2].myPoints).toBe(6);
+  });
+});
+
+describe('computeContributions (커스텀 그룹)', () => {
+  it('농구 항목이 없으면 우리 팀 기록이 많은 항목 상위 4개의 비중을 낸다', () => {
+    const games: GameRow[] = [{ gameId: 1, team: 'home', date: '2026-07-01' }];
+    const teamAgg: TeamAggRow[] = [
+      { gameId: 1, team: 'home', name: '킥', count: 10, valueSum: 10 },
+      { gameId: 1, team: 'home', name: '펀치', count: 8, valueSum: 8 },
+      { gameId: 1, team: 'home', name: '잡기', count: 6, valueSum: 6 },
+      { gameId: 1, team: 'home', name: '던지기', count: 4, valueSum: 4 },
+      { gameId: 1, team: 'home', name: '구르기', count: 2, valueSum: 2 },
+      { gameId: 1, team: 'away', name: '구르기', count: 50, valueSum: 50 },
+    ];
+    const selfAgg: SelfAggRow[] = [
+      { gameId: 1, name: '킥', count: 4, valueSum: 4 },
+      { gameId: 1, name: '잡기', count: 3, valueSum: 3 },
+    ];
+    const out = computeContributions(games, teamAgg, selfAgg);
+    expect(out).toEqual([
+      { key: 'item:킥', label: '킥', share: 40, present: true },
+      { key: 'item:펀치', label: '펀치', share: 0, present: true },
+      { key: 'item:잡기', label: '잡기', share: 50, present: true },
+      { key: 'item:던지기', label: '던지기', share: 0, present: true },
+    ]);
   });
 });

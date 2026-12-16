@@ -50,6 +50,15 @@ export class PlayerController {
     return this.playerService.getPlayerTeamImpact(id, seasonId);
   }
 
+  @Get(':id/contribution')
+  async getPlayerContribution(
+    @Param('id', ParseIntPipe) id: number,
+    @Query('seasonId', new ParseIntPipe({ optional: true }))
+    seasonId?: number,
+  ) {
+    return this.playerService.getPlayerContribution(id, seasonId);
+  }
+
   @Post()
   @UseGuards(AuthGuard('jwt'))
   async createPlayer(
