@@ -33,7 +33,8 @@ export function labelPositions(n: number, box: number): { x: number; y: number }
 }
 
 // 레이더 도형만(텍스트 없음) SVG 문자열로 생성 → data URI로 <img> 삽입.
-export function radarSvg(scores: number[], px: number): string {
+// avgScores를 주면 같은 0~100 척도로 그룹 평균 점선 폴리곤을 함께 그린다.
+export function radarSvg(scores: number[], px: number, avgScores?: number[]): string {
   const n = scores.length;
   const cx = px / 2;
   const cy = px / 2;
@@ -65,7 +66,12 @@ export function radarSvg(scores: number[], px: number): string {
       return `<circle cx="${x}" cy="${y}" r="6" fill="${ACCENT}"/>`;
     })
     .join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${px} ${px}">${rings}${spokes}<polygon points="${data}" fill="${ACCENT}" fill-opacity="0.28" stroke="${ACCENT}" stroke-width="4"/>${dots}</svg>`;
+  const avg = avgScores
+    ? `<polygon points="${avgScores
+        .map((s, i) => pt(i, Math.max(0, Math.min(100, s)) / 100).join(","))
+        .join(" ")}" fill="none" stroke="#94a3b8" stroke-width="3" stroke-dasharray="10 8"/>`
+    : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="0 0 ${px} ${px}">${rings}${spokes}${avg}<polygon points="${data}" fill="${ACCENT}" fill-opacity="0.28" stroke="${ACCENT}" stroke-width="4"/>${dots}</svg>`;
 }
 
 export function dataUri(svg: string): string {

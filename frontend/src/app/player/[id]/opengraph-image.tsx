@@ -10,18 +10,27 @@ import {
   labelPositions,
   radarSvg,
 } from "@/lib/ogCard";
+import { buildHeadline } from "./report";
+import { PlayerContribution, PlayerTeamImpact } from "./types";
 
-// 선수 능력치 공유 카드 (OG 이미지). 링크 공유 시 카카오톡/밴드 미리보기로 노출된다.
+// 선수 리포트 공유 카드 (OG 이미지). 링크 공유 시 카카오톡/밴드 미리보기로 노출된다.
+// 페이지의 "팀 공헌 지수" 카드와 같은 6축·점수·헤드라인을 쓴다.
 export const runtime = "nodejs";
-export const alt = "선수 능력치 카드 - dn.gg";
+export const alt = "선수 팀 공헌 리포트 - dn.gg";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-interface Axis {
-  key: string;
-  label: string;
-  score: number | null;
-  rawPerGame: number;
+// 점수는 40~99라 페이지 레이더와 같이 30을 바닥으로 0~100 도형 척도로 바꾼다.
+const toShape = (score: number | null) =>
+  score === null ? 5 : Math.max(5, Math.min(100, ((score - 30) / 70) * 100));
+
+async function getJson<T>(url: string): Promise<T | null> {
+  try {
+    const res = await fetch(url, { cache: "no-store" });
+    return res.ok ? ((await res.json()) as T) : null;
+  } catch {
+    return null;
+  }
 }
 
 export default async function Image({ params }: { params: { id: string } }) {
@@ -39,32 +48,36 @@ export default async function Image({ params }: { params: { id: string } }) {
   ];
 
   // 카드 데이터 (실패해도 브랜드 카드로 폴백)
-  let name = "선수";
-  let axes: Axis[] = [];
-  let hasData = false;
-  try {
-    const [pRes, aRes] = await Promise.all([
-      fetch(`${api}/player/${id}`, { cache: "no-store" }),
-      fetch(`${api}/player/${id}/ability`, { cache: "no-store" }),
-    ]);
-    if (pRes.ok) name = (await pRes.json())?.name ?? name;
-    if (aRes.ok) {
-      const a = await aRes.json();
-      axes = a?.axes ?? [];
-      hasData = !!a?.hasData;
-    }
-  } catch {
-    // 폴백 카드로 진행
-  }
+  const [player, contribution, impact] = await Promise.all([
+    getJson<{ name?: string }>(`${api}/player/${id}`),
+    getJson<PlayerContribution>(`${api}/player/${id}/contribution`),
+    getJson<PlayerTeamImpact>(`${api}/player/${id}/team-impact`),
+  ]);
+  const name = player?.name ?? "선수";
 
-  const scored = hasData && axes.length >= 3 && axes.every((x) => x.score !== null);
+  const ranked =
+    !!contribution?.hasData &&
+    contribution.ovr !== null &&
+    contribution.rank !== null &&
+    contribution.axes.length >= 3;
+  const axes = ranked ? contribution!.axes : [];
+  const headline = buildHeadline(name, contribution, impact);
+
   const RADAR_BOX = 520;
-  const radar = scored ? radarSvg(axes.map((x) => x.score as number), RADAR_BOX) : null;
-  const labels = scored
+  const radar = ranked
+    ? radarSvg(
+        axes.map((a) => toShape(a.score)),
+        RADAR_BOX,
+        axes.some((a) => a.groupAvgScore !== null)
+          ? axes.map((a) => toShape(a.groupAvgScore ?? 70))
+          : undefined,
+      )
+    : null;
+  const labels = ranked
     ? labelPositions(axes.length, RADAR_BOX).map((pos, i) => ({
         ...pos,
         label: axes[i].label,
-        score: Math.round(axes[i].score as number),
+        score: axes[i].score === null ? "—" : String(axes[i].score),
       }))
     : [];
 
@@ -86,21 +99,57 @@ export default async function Image({ params }: { params: { id: string } }) {
             style={{
               display: "flex",
               flexDirection: "column",
-              width: 400,
+              width: 460,
               justifyContent: "center",
             }}
           >
-            <div style={{ display: "flex", fontSize: 30, color: MUTED, fontWeight: 700 }}>
-              선수 능력치
+            <div style={{ display: "flex", fontSize: 28, color: MUTED, fontWeight: 700 }}>
+              팀 공헌 리포트
             </div>
             <div
-              style={{ display: "flex", fontSize: 84, color: INK, fontWeight: 700, lineHeight: 1.1 }}
+              style={{ display: "flex", fontSize: 76, color: INK, fontWeight: 700, lineHeight: 1.15 }}
             >
               {name}
             </div>
-            {!scored && (
+            {ranked ? (
+              <>
+                <div
+                  style={{
+                    display: "flex",
+                    fontSize: 34,
+                    color: ACCENT,
+                    fontWeight: 700,
+                    marginTop: 12,
+                    lineHeight: 1.3,
+                  }}
+                >
+                  {headline.title}
+                </div>
+                <div style={{ display: "flex", alignItems: "center", marginTop: 28 }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      backgroundColor: ACCENT,
+                      color: "white",
+                      borderRadius: 18,
+                      padding: "10px 22px",
+                    }}
+                  >
+                    <div style={{ display: "flex", fontSize: 20 }}>OVR</div>
+                    <div style={{ display: "flex", fontSize: 56, fontWeight: 700, lineHeight: 1 }}>
+                      {String(contribution!.ovr)}
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", fontSize: 28, color: MUTED, marginLeft: 22 }}>
+                    {`그룹 ${contribution!.poolSize}명 중 ${contribution!.rank}위`}
+                  </div>
+                </div>
+              </>
+            ) : (
               <div style={{ display: "flex", fontSize: 30, color: MUTED, marginTop: 20 }}>
-                아직 능력치 기록이 부족해요
+                아직 경기 기록이 부족해요
               </div>
             )}
           </div>
@@ -125,8 +174,8 @@ export default async function Image({ params }: { params: { id: string } }) {
                     <div style={{ display: "flex", fontSize: 24, fontWeight: 700, color: INK }}>
                       {l.label}
                     </div>
-                    <div style={{ display: "flex", fontSize: 22, fontWeight: 700, color: ACCENT }}>
-                      {String(l.score)}
+                    <div style={{ display: "flex", fontSize: 24, fontWeight: 700, color: ACCENT }}>
+                      {l.score}
                     </div>
                   </div>
                 ))}

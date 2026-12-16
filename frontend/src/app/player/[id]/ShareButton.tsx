@@ -17,7 +17,7 @@ export default function ShareButton({ playerId }: ShareButtonProps) {
     setBusy(true);
     try {
       // 링크만 공유한다(메시지 텍스트 없음). 받는 앱(카톡/밴드 등)이 이 페이지의
-      // og:image(능력치 카드)를 썸네일 미리보기로 자동 표시한다.
+      // og:image(팀 공헌 리포트 카드)를 썸네일 미리보기로 자동 표시한다.
       // utm_campaign은 마케팅 지표 연속성을 위해 기존 값(ability)을 유지한다.
       const url = `${window.location.origin}/player/${playerId}?utm_source=share&utm_medium=link&utm_campaign=ability`;
 
