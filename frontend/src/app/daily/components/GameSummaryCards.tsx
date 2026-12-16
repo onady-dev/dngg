@@ -17,37 +17,94 @@ const GameSummaryCards = ({ games, loading }: Props) => {
   }
 
   return (
-    <CardsRow>
-      {games.map((game) => (
-        <Card key={game.id}>
-          {game.status === 'IN_PROGRESS' && <Badge>진행 중</Badge>}
-          <TeamRow>
-            <TeamName>{game.homeTeamName || '홈'}</TeamName>
-            <Score>
-              {game.homeScore}
-              <Colon>:</Colon>
-              {game.awayScore}
-            </Score>
-            <TeamName>{game.awayTeamName || '어웨이'}</TeamName>
-          </TeamRow>
-        </Card>
-      ))}
-    </CardsRow>
+    <>
+      <MobileStrip $fits={games.length <= 3}>
+        {games.map((game) => (
+          <MobileCard key={game.id} $live={game.status === 'IN_PROGRESS'}>
+            <MobileTeam $winner={game.homeScore > game.awayScore}>
+              <MobileName>{game.homeTeamName || '홈'}</MobileName>
+              <span>{game.homeScore}</span>
+            </MobileTeam>
+            <MobileTeam $winner={game.awayScore > game.homeScore}>
+              <MobileName>{game.awayTeamName || '어웨이'}</MobileName>
+              <span>{game.awayScore}</span>
+            </MobileTeam>
+            {game.status === 'IN_PROGRESS' && <LiveText>진행 중</LiveText>}
+          </MobileCard>
+        ))}
+      </MobileStrip>
+      <CardsRow>
+        {games.map((game) => (
+          <Card key={game.id}>
+            {game.status === 'IN_PROGRESS' && <Badge>진행 중</Badge>}
+            <TeamRow>
+              <TeamName>{game.homeTeamName || '홈'}</TeamName>
+              <Score>
+                {game.homeScore}
+                <Colon>:</Colon>
+                {game.awayScore}
+              </Score>
+              <TeamName>{game.awayTeamName || '어웨이'}</TeamName>
+            </TeamRow>
+          </Card>
+        ))}
+      </CardsRow>
+    </>
   );
 };
 
-const CardsRow = styled.div`
-  display: flex;
-  gap: 0.75rem;
+const MobileStrip = styled.div<{ $fits: boolean }>`
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: ${({ $fits }) => ($fits ? 'minmax(0, 1fr)' : '30%')};
+  gap: 6px;
   overflow-x: auto;
+  padding: 0 8px 8px;
+
+  @media (min-width: 768px) {
+    display: none;
+  }
+`;
+
+const MobileCard = styled.div<{ $live: boolean }>`
+  padding: 5px 10px;
+  border: 1px solid ${({ $live }) => ($live ? '#2563eb' : '#e2e8f0')};
+  border-radius: 8px;
+`;
+
+const MobileTeam = styled.div<{ $winner: boolean }>`
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  font-weight: ${({ $winner }) => ($winner ? 700 : 400)};
+  color: ${({ $winner }) => ($winner ? '#0f172a' : '#64748b')};
+`;
+
+const MobileName = styled.span`
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+`;
+
+const LiveText = styled.span`
+  font-size: 11px;
+  font-weight: 600;
+  color: #1d4ed8;
+`;
+
+const CardsRow = styled.div`
+  display: none;
+  gap: 0.75rem;
   padding-bottom: 0.5rem;
   margin-bottom: 1rem;
-  -webkit-overflow-scrolling: touch;
 
   @media (min-width: 768px) {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    overflow-x: visible;
   }
 `;
 
@@ -107,6 +164,11 @@ const Colon = styled.span`
 
 const PlaceholderText = styled.p`
   margin-bottom: 1rem;
+
+  @media (max-width: 767px) {
+    padding: 0 12px;
+  }
+
   font-size: 0.875rem;
   color: #64748b;
 `;

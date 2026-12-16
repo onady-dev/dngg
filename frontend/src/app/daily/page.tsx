@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import styled from 'styled-components';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/axios';
@@ -10,8 +10,11 @@ import { useMounted } from '@/app/lib/useMounted';
 import DateNavigator from './components/DateNavigator';
 import GameSummaryCards from './components/GameSummaryCards';
 import RecordsTable from './components/RecordsTable';
+import MobileBoxScore from './components/MobileBoxScore';
+import MobileStatLeaders from './components/MobileStatLeaders';
 import SectionError from './components/SectionError';
 import { GameSummary, LogItemDef, PlayerRecord } from './types';
+import { buildStats } from './stats';
 
 const DailyPage = () => {
   const [selectedDate, setSelectedDate] = useState<string>('');
@@ -63,6 +66,11 @@ const DailyPage = () => {
     enabled: mounted && !!selectedGroup,
   });
 
+  const stats = useMemo(
+    () => buildStats(logitemsQuery.data ?? []),
+    [logitemsQuery.data],
+  );
+
   if (!mounted) return null;
 
   if (!selectedGroup) {
@@ -100,15 +108,24 @@ const DailyPage = () => {
     );
   }
 
+  const records = recordsQuery.data ?? [];
+  const recordsLoading = recordsQuery.isLoading || logitemsQuery.isLoading;
+  const hasRecords = !recordsLoading && records.length > 0;
+  const summary =
+    gamesQuery.data && recordsQuery.data
+      ? `${gamesQuery.data.length}경기 · ${records.length}명`
+      : undefined;
+
   return (
-    <Container>
+    <Container $compact>
       <Header>
-        <Title>일일 기록</Title>
+        <PageTitle>일일 기록</PageTitle>
         {selectedDate && dates.includes(selectedDate) && (
           <DateNavigator
             dates={dates}
             selectedDate={selectedDate}
             onChange={setSelectedDate}
+            summary={summary}
           />
         )}
       </Header>
@@ -136,35 +153,50 @@ const DailyPage = () => {
           onRetry={() => logitemsQuery.refetch()}
         />
       ) : (
-        <RecordsTable
-          records={recordsQuery.data ?? []}
-          logItems={logitemsQuery.data ?? []}
-          loading={recordsQuery.isLoading || logitemsQuery.isLoading}
-        />
+        <>
+          {/* 모바일은 기록이 있을 때만 압축 표로 바꾸고, 로딩·빈 상태는 공용 표가 맡는다 */}
+          <TableArea $desktopOnly={hasRecords}>
+            <RecordsTable
+              records={records}
+              logItems={logitemsQuery.data ?? []}
+              loading={recordsLoading}
+            />
+          </TableArea>
+          {hasRecords && (
+            <MobileOnly>
+              <MobileBoxScore records={records} stats={stats} />
+              <MobileStatLeaders records={records} stats={stats} />
+            </MobileOnly>
+          )}
+        </>
       )}
     </Container>
   );
 };
 
-const Container = styled.div`
+const Container = styled.div<{ $compact?: boolean }>`
   max-width: 1200px;
   margin: 0 auto;
   padding: 1.5rem;
   margin-top: calc(var(--header-height) + 4px);
+
+  @media (max-width: 767px) {
+    ${({ $compact }) =>
+      $compact && 'padding: 0; margin-top: var(--header-height);'}
+  }
 `;
 
 const Header = styled.div`
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  margin-bottom: 1.25rem;
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  background: white;
-  padding-top: 1rem;
 
   @media (min-width: 768px) {
+    margin-bottom: 1.25rem;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: white;
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
@@ -175,6 +207,30 @@ const Header = styled.div`
 const Title = styled.h1`
   font-size: 1.5rem;
   font-weight: 600;
+`;
+
+// 모바일에서는 날짜 줄이 제목을 대신한다. 스크린리더용으로만 남긴다.
+const PageTitle = styled(Title)`
+  @media (max-width: 767px) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+`;
+
+const TableArea = styled.div<{ $desktopOnly: boolean }>`
+  @media (max-width: 767px) {
+    ${({ $desktopOnly }) => $desktopOnly && 'display: none;'}
+  }
+`;
+
+const MobileOnly = styled.div`
+  @media (min-width: 768px) {
+    display: none;
+  }
 `;
 
 const EmptyContainer = styled.div`

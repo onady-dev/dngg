@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import styled from 'styled-components';
 import { LogItemDef, PlayerRecord } from '../types';
+import { buildRankMap, compareByRank } from '../stats';
 
 type SortKey = 'total' | 'efficiency' | 'matchPoints' | number; // number = logitemId
 
@@ -21,30 +22,10 @@ interface Props {
 const MEDALS = ['🥇', '🥈', '🥉'];
 const RANK_COL_WIDTH = '3rem';
 
-// 기본 정렬·순위 기준: 승점 → 공헌도(EFF) → 득점, 모두 내림차순
-const compareByRank = (a: PlayerRecord, b: PlayerRecord) =>
-  (b.matchPoints ?? 0) - (a.matchPoints ?? 0) ||
-  b.efficiency - a.efficiency ||
-  b.totalScore - a.totalScore;
-
 const RecordsTable = ({ records, logItems, loading }: Props) => {
   const [sort, setSort] = useState<SortState | null>(null);
 
-  // 순위는 정렬 상태와 무관하게 승점 → 공헌도(EFF) → 득점 내림차순으로 고정한다.
-  // 세 값이 모두 같으면 공동 순위(1-2-2-4).
-  const rankById = useMemo(() => {
-    const ranked = [...records].sort(compareByRank);
-    const map = new Map<number, number>();
-    let prev: PlayerRecord | null = null;
-    let prevRank = 0;
-    ranked.forEach((record, i) => {
-      const rank = prev && compareByRank(prev, record) === 0 ? prevRank : i + 1;
-      map.set(record.id, rank);
-      prev = record;
-      prevRank = rank;
-    });
-    return map;
-  }, [records]);
+  const rankById = useMemo(() => buildRankMap(records), [records]);
 
   const sorted = useMemo(() => {
     const base = [...records].sort(compareByRank);
@@ -296,6 +277,11 @@ const EmptyText = styled.p`
 
 const PlaceholderText = styled.p`
   margin-bottom: 1rem;
+
+  @media (max-width: 767px) {
+    padding: 0 12px;
+  }
+
   font-size: 0.875rem;
   color: #64748b;
 `;
