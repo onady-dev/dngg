@@ -18,6 +18,29 @@ const leftByBackKey = (gameId: string | number) => `record_left_by_back:${gameId
 // 경기 종료 확인인 경우가 많아 연장으로 자동 진입시키지 않는다.
 const AUTO_ADVANCE_LAST_QUARTER = 4;
 
+// 기록 중에 선수 버튼 위치가 바뀌면 오입력으로 이어진다. 서버에서 경기를 다시 받아와도
+// 화면에 이미 놓인 선수는 그 자리를 지키고, 새로 추가된 선수만 뒤에 붙인다.
+const keepPlayerOrder = <P extends { id: number }>(prev: P[], next: P[]): P[] => {
+  const position = new Map(prev.map((player, index) => [player.id, index]));
+  return next
+    .map((player, index) => ({ player, index }))
+    .sort((a, b) => {
+      const pa = position.get(a.player.id) ?? prev.length + a.index;
+      const pb = position.get(b.player.id) ?? prev.length + b.index;
+      return pa - pb;
+    })
+    .map(({ player }) => player);
+};
+
+const mergeServerGame = (prev: Game | null, next: Game): Game =>
+  prev && prev.id === next.id
+    ? {
+        ...next,
+        homePlayers: keepPlayerOrder(prev.homePlayers, next.homePlayers),
+        awayPlayers: keepPlayerOrder(prev.awayPlayers, next.awayPlayers),
+      }
+    : next;
+
 // 쿼터 번호 표시: 1~4는 nQ, 5부터는 연장1, 연장2…
 const formatQuarter = (q: number | null | undefined) => {
   const quarter = q ?? 1;
@@ -646,13 +669,18 @@ const LogFeed = styled.div`
   gap: 0.5rem;
 `;
 
-const LogHistoryItem = styled.div`
+const LogHistoryItem = styled.div<{ $editable?: boolean }>`
   display: flex;
   align-items: center;
   padding: 0.5rem;
   border-radius: 0.5rem;
   background-color: #f9fafb;
   font-size: 0.75rem;
+  /* 길게 누르기로 수정 창을 여는데, 모바일 기본 동작(글자 선택·공유 메뉴)이 끼어들지 않게 막는다 */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: ${(props) => (props.$editable ? 'pointer' : 'default')};
 
   &:nth-child(odd) {
     background-color: #f3f4f6;
@@ -772,6 +800,80 @@ const CoachmarkBox = styled.div`
   }
 `;
 
+const EditLogBox = styled.div`
+  background: white;
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+  max-width: 480px;
+  width: 100%;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+
+  h3 {
+    font-size: 1.0625rem;
+    font-weight: 700;
+    margin-bottom: 0.75rem;
+  }
+`;
+
+const EditSectionTitle = styled.div`
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #6b7280;
+  margin: 0.75rem 0 0.375rem;
+`;
+
+const EditChipGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: 0.375rem;
+`;
+
+const EditChip = styled.button<{ $selected: boolean; $tone?: 'home' | 'away' }>`
+  padding: 0.5rem 0.375rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  border: 1px solid
+    ${(props) =>
+      props.$selected
+        ? 'var(--primary-color)'
+        : props.$tone === 'away'
+          ? '#fecaca'
+          : '#e5e7eb'};
+  background-color: ${(props) => (props.$selected ? 'var(--primary-color)' : 'white')};
+  color: ${(props) => (props.$selected ? 'white' : '#374151')};
+  font-weight: ${(props) => (props.$selected ? 600 : 400)};
+  word-break: break-word;
+`;
+
+const EditFooter = styled.div`
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+
+  button {
+    flex: 1;
+    padding: 0.625rem;
+    border-radius: 0.5rem;
+    font-weight: 600;
+  }
+`;
+
+const EditCancelButton = styled.button`
+  background-color: #f3f4f6;
+  color: #374151;
+`;
+
+const EditSaveButton = styled.button`
+  background-color: var(--primary-color);
+  color: white;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+`;
+
 const QuarterNoticeBox = styled(CoachmarkBox)`
   text-align: center;
 
@@ -809,6 +911,22 @@ export default function RecordPage() {
   const isCompactLandscape = useCompactLandscape();
   const [quarterExpanded, setQuarterExpanded] = useState(false);
   const optimisticLogIdRef = useRef(-1);
+  // 기록 저장 요청은 서버의 sequence 채번이 겹치지 않도록 한 줄로 세워 순서대로 보낸다.
+  // 화면은 응답을 기다리지 않으므로 기록자는 곧바로 다음 입력을 할 수 있다.
+  const recordQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const pendingRecordsRef = useRef(0);
+  // 로컬 변경(기록·취소)이 일어날 때마다 올린다. 그 전에 출발한 백그라운드
+  // 새로고침 응답이 방금 넣은 기록을 덮어쓰지 못하게 하는 데 쓴다.
+  const localChangeRef = useRef(0);
+  // 로그 길게 누르기로 여는 기록 수정 창
+  const [editingLog, setEditingLog] = useState<Log | null>(null);
+  const [editPlayerId, setEditPlayerId] = useState<number | null>(null);
+  const [editLogItemId, setEditLogItemId] = useState<number | null>(null);
+  const longPressRef = useRef<{ timer: number | null; x: number; y: number }>({
+    timer: null,
+    x: 0,
+    y: 0,
+  });
   // 뒤로가기 후 재진입으로 쿼터가 넘어갔을 때 띄우는 안내. 확인 전에는 기록 입력을 막는다.
   const [quarterNotice, setQuarterNotice] = useState<number | null>(null);
   const resumeCheckedRef = useRef(false);
@@ -905,7 +1023,7 @@ export default function RecordPage() {
     try {
       // 먼저 게임 데이터를 가져옵니다
       const gameResponse = await api.get(`/game/${params.id}`);
-      setGame(gameResponse.data);
+      setGame((prev) => mergeServerGame(prev, gameResponse.data));
 
       // 게임 데이터를 받은 후 logItems를 가져옵니다
       const logItemsResponse = await api.get(`/logitem?groupId=${gameResponse.data.groupId}`);
@@ -919,10 +1037,15 @@ export default function RecordPage() {
   };
 
   const refreshGame = async () => {
-    if (!params.id || isRecording) return;
+    if (!params.id || pendingRecordsRef.current > 0) return;
+    const startedAt = localChangeRef.current;
     try {
       const response = await api.get<Game>(`/game/${params.id}`);
-      setGame(response.data);
+      // 요청이 나가 있는 동안 기록이 들어왔다면 이 응답은 이미 낡았다 — 버린다.
+      if (pendingRecordsRef.current > 0 || startedAt !== localChangeRef.current) {
+        return;
+      }
+      setGame((prev) => mergeServerGame(prev, response.data));
     } catch {
       // Background roster refresh failures must not interrupt live recording.
     }
@@ -1033,11 +1156,14 @@ export default function RecordPage() {
   }, [game, canRecord]);
 
   // Team edits can happen in another tab or device while this screen is open.
+  // 기록할 때마다 타이머를 다시 만들지 않도록 최신 refreshGame은 ref로 읽는다.
+  const refreshGameRef = useRef(refreshGame);
+  refreshGameRef.current = refreshGame;
   useEffect(() => {
     if (!params.id || !game || game.status !== 'IN_PROGRESS') return;
-    const timer = window.setInterval(refreshGame, 5000);
+    const timer = window.setInterval(() => refreshGameRef.current(), 5000);
     return () => window.clearInterval(timer);
-  }, [params.id, game?.status, isRecording]);
+  }, [params.id, game?.status]);
 
   const handleParticipationToggle = async (
     playerId: number,
@@ -1086,119 +1212,222 @@ export default function RecordPage() {
   };
 
   const handleLogItemSelect = (logItemId: number) => {
-    if (isRecording || quarterNotice !== null) return;
-    setSelectedLogItem(selectedLogItem === logItemId ? null : logItemId);
-
-    if (selectedLogItem !== logItemId) {
-      // 선택한 LogItem이 변경되면 즉시 기록 저장
-      handleRecordLog(logItemId);
-    }
+    if (quarterNotice !== null) return;
+    handleRecordLog(logItemId);
   };
 
-  const handleRecordLog = async (logItemId: number) => {
+  const handleRecordLog = (logItemId: number) => {
     if (!selectedPlayer || !game) return;
 
     const logItem = logItems.find((item) => item.id === logItemId);
     if (!logItem) return;
 
+    const playerId = selectedPlayer;
+    const isFirstLog = (game.logs ?? []).length === 0;
     const optimisticId = optimisticLogIdRef.current--;
     const optimisticLog = {
       id: optimisticId,
       groupId: game.groupId,
       gameId: game.id,
-      playerId: selectedPlayer,
+      playerId,
       logitemId: logItemId,
       quarter: game.currentQuarter ?? 1,
     } as Log;
 
-    // 네트워크 왕복을 기다리지 않고 점수와 기록 피드를 즉시 갱신한다.
+    // 네트워크 왕복을 기다리지 않고 점수·파울·기록 피드를 즉시 갱신하고,
+    // 선택도 바로 풀어 기록자가 다음 선수를 곧장 누를 수 있게 한다.
+    localChangeRef.current += 1;
+    pendingRecordsRef.current += 1;
+    setIsRecording(true);
     setGame((prev) =>
       prev ? { ...prev, logs: [...(prev.logs ?? []), optimisticLog] } : prev,
     );
-    setIsRecording(true);
-    try {
-      // 로그 저장
-      const response = await api.post(
-        "/log",
-        {
-          gameId: game.id,
-          playerId: selectedPlayer,
-          logitemId: logItemId,
-          groupId: game.groupId,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${user?.accessToken}`,
-          },
-        },
-      );
+    setSelectedPlayer(null);
+    setSelectedTeam(null);
+    setSelectedLogItem(null);
 
-      // 전체 재조회 대신 응답으로 받은 로그를 로컬 상태에 즉시 반영해
-      // 경기 중 기록 지연과 화면 깜빡임을 줄인다.
-      // 이 경기의 첫 로그 = 이 팀이 기록에 성공한 순간. 활성화 지표로 계측한다.
-      // (logitem 미시드로 기록 자체가 불가능했던 2026-08 사고를 조기에 잡기 위한 장치)
-      // PII 금지 규약에 따라 숫자 id만 보낸다 — 그룹명·선수명은 넣지 않는다.
-      // 참고: 오입력 후 되돌리기(undo)로 로그를 전부 지운 뒤 재기록하면 같은 경기에서 재발화한다.
-      // 중복 제거를 하지 않는 이유는 그룹 단위 활성화 판정을 주간 리포트 SQL이 맡기 때문이고,
-      // 이 GA 이벤트는 깔때기 가시화(funnel visualization)용이다.
-      if ((game.logs ?? []).length === 0) {
-        track("first_log_recorded", { game_id: game.id });
-      }
-      const created = response.data;
-      if (created && typeof created === "object" && "id" in created) {
-        const newLog = {
-          ...created,
-          playerId: created.playerId ?? selectedPlayer,
-          logitemId: created.logitemId ?? logItemId,
-        } as Log;
+    const send = async () => {
+      try {
+        const response = await api.post(
+          "/log",
+          {
+            gameId: game.id,
+            playerId,
+            logitemId: logItemId,
+            groupId: game.groupId,
+          },
+          {
+            headers: {
+              Authorization: `Bearer ${user?.accessToken}`,
+            },
+          },
+        );
+
+        // 이 경기의 첫 로그 = 이 팀이 기록에 성공한 순간. 활성화 지표로 계측한다.
+        // (logitem 미시드로 기록 자체가 불가능했던 2026-08 사고를 조기에 잡기 위한 장치)
+        // PII 금지 규약에 따라 숫자 id만 보낸다 — 그룹명·선수명은 넣지 않는다.
+        // 참고: 오입력 후 되돌리기(undo)로 로그를 전부 지운 뒤 재기록하면 같은 경기에서 재발화한다.
+        // 중복 제거를 하지 않는 이유는 그룹 단위 활성화 판정을 주간 리포트 SQL이 맡기 때문이고,
+        // 이 GA 이벤트는 깔때기 가시화(funnel visualization)용이다.
+        if (isFirstLog) {
+          track("first_log_recorded", { game_id: game.id });
+        }
+        // 전체 재조회 대신 응답으로 받은 로그를 로컬 상태에 반영해
+        // 경기 중 기록 지연과 화면 깜빡임을 줄인다.
+        const created = response.data;
+        if (created && typeof created === "object" && "id" in created) {
+          const newLog = {
+            ...created,
+            playerId: created.playerId ?? playerId,
+            logitemId: created.logitemId ?? logItemId,
+          } as Log;
+          setGame((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  // 서버가 찍어준 쿼터가 로컬 표시와 다르면 서버 기준으로 보정
+                  currentQuarter:
+                    typeof created.quarter === "number"
+                      ? created.quarter
+                      : prev.currentQuarter,
+                  logs: (prev.logs ?? []).map((log) =>
+                    log.id === optimisticId ? newLog : log,
+                  ),
+                  homePlayers: prev.homePlayers.map((player) =>
+                    player.id === playerId
+                      ? { ...player, participated: true }
+                      : player,
+                  ),
+                  awayPlayers: prev.awayPlayers.map((player) =>
+                    player.id === playerId
+                      ? { ...player, participated: true }
+                      : player,
+                  ),
+                }
+              : prev,
+          );
+        } else {
+          await fetchGameData();
+        }
+      } catch (error) {
+        // 서버 저장에 실패하면 먼저 보여준 임시 기록만 제거한다.
         setGame((prev) =>
           prev
             ? {
                 ...prev,
-                // 서버가 찍어준 쿼터가 로컬 표시와 다르면 서버 기준으로 보정
-                currentQuarter:
-                  typeof created.quarter === "number"
-                    ? created.quarter
-                    : prev.currentQuarter,
-                logs: (prev.logs ?? []).map((log) =>
-                  log.id === optimisticId ? newLog : log,
-                ),
-                homePlayers: prev.homePlayers.map((player) =>
-                  player.id === selectedPlayer
-                    ? { ...player, participated: true }
-                    : player,
-                ),
-                awayPlayers: prev.awayPlayers.map((player) =>
-                  player.id === selectedPlayer
-                    ? { ...player, participated: true }
-                    : player,
-                ),
+                logs: (prev.logs ?? []).filter((log) => log.id !== optimisticId),
               }
             : prev,
         );
-      } else {
-        await fetchGameData();
+        console.error("기록 저장에 실패했습니다:", error);
+        showToast("기록 저장에 실패했습니다. 다시 시도해주세요.", "error");
+      } finally {
+        localChangeRef.current += 1;
+        pendingRecordsRef.current -= 1;
+        if (pendingRecordsRef.current === 0) setIsRecording(false);
       }
+    };
 
-      // 기록 성공 후 선택 초기화
-      setSelectedPlayer(null);
-      setSelectedTeam(null);
-      setSelectedLogItem(null);
-    } catch (error) {
-      // 서버 저장에 실패하면 먼저 보여준 임시 기록만 제거한다.
+    recordQueueRef.current = recordQueueRef.current.then(send);
+  };
+
+  // 아직 서버에 저장되지 않은 임시 기록(음수 id)은 고칠 대상이 없으므로 제외한다.
+  const canEditLog = (log: Log) => canRecord && log.id > 0;
+
+  const cancelLongPress = () => {
+    if (longPressRef.current.timer !== null) {
+      window.clearTimeout(longPressRef.current.timer);
+      longPressRef.current.timer = null;
+    }
+  };
+
+  const startLongPress = (event: React.PointerEvent, log: Log) => {
+    if (!canEditLog(log) || quarterNotice !== null) return;
+    cancelLongPress();
+    longPressRef.current.x = event.clientX;
+    longPressRef.current.y = event.clientY;
+    longPressRef.current.timer = window.setTimeout(() => {
+      longPressRef.current.timer = null;
+      navigator.vibrate?.(30);
+      setEditingLog(log);
+      setEditPlayerId(log.playerId);
+      setEditLogItemId(log.logitemId);
+    }, 500);
+  };
+
+  // 로그 목록을 스크롤하려고 손가락을 움직이면 길게 누르기로 보지 않는다.
+  const moveLongPress = (event: React.PointerEvent) => {
+    if (longPressRef.current.timer === null) return;
+    const dx = event.clientX - longPressRef.current.x;
+    const dy = event.clientY - longPressRef.current.y;
+    if (dx * dx + dy * dy > 100) cancelLongPress();
+  };
+
+  const closeEditLog = () => {
+    setEditingLog(null);
+    setEditPlayerId(null);
+    setEditLogItemId(null);
+  };
+
+  const handleSaveEditLog = () => {
+    if (!editingLog || !game || editPlayerId === null || editLogItemId === null) return;
+    const original = editingLog;
+    const changes: { playerId?: number; logitemId?: number } = {};
+    if (editPlayerId !== original.playerId) changes.playerId = editPlayerId;
+    if (editLogItemId !== original.logitemId) changes.logitemId = editLogItemId;
+    closeEditLog();
+    if (Object.keys(changes).length === 0) return;
+
+    const applyToLog = (fields: { playerId: number; logitemId: number }) =>
       setGame((prev) =>
         prev
           ? {
               ...prev,
-              logs: (prev.logs ?? []).filter((log) => log.id !== optimisticId),
+              logs: (prev.logs ?? []).map((log) =>
+                log.id === original.id ? { ...log, ...fields } : log,
+              ),
             }
           : prev,
       );
-      console.error("기록 저장에 실패했습니다:", error);
-      showToast("기록 저장에 실패했습니다. 다시 시도해주세요.", "error");
-    } finally {
-      setIsRecording(false);
-    }
+
+    // 점수·파울·로그를 즉시 고쳐 보여주고, 저장은 기록 입력과 같은 줄에 세워 보낸다.
+    localChangeRef.current += 1;
+    pendingRecordsRef.current += 1;
+    setIsRecording(true);
+    applyToLog({ playerId: editPlayerId, logitemId: editLogItemId });
+
+    const send = async () => {
+      try {
+        await api.patch(`/log/${original.id}`, changes);
+        if (changes.playerId !== undefined) {
+          const playerId = changes.playerId;
+          setGame((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  homePlayers: prev.homePlayers.map((player) =>
+                    player.id === playerId ? { ...player, participated: true } : player,
+                  ),
+                  awayPlayers: prev.awayPlayers.map((player) =>
+                    player.id === playerId ? { ...player, participated: true } : player,
+                  ),
+                }
+              : prev,
+          );
+        }
+      } catch (error: any) {
+        applyToLog({ playerId: original.playerId, logitemId: original.logitemId });
+        console.error("기록 수정에 실패했습니다:", error);
+        const message = error?.response?.data?.message ?? "기록 수정에 실패했습니다. 다시 시도해주세요.";
+        showToast(Array.isArray(message) ? message.join(" / ") : message, "error");
+      } finally {
+        localChangeRef.current += 1;
+        pendingRecordsRef.current -= 1;
+        if (pendingRecordsRef.current === 0) setIsRecording(false);
+      }
+    };
+
+    recordQueueRef.current = recordQueueRef.current.then(send);
   };
 
   const handleCancel = () => {
@@ -1209,7 +1438,7 @@ export default function RecordPage() {
 
   // 실행 취소
   const handleUndo = async () => {
-    if (isRecording || quarterNotice !== null) return;
+    if (pendingRecordsRef.current > 0 || quarterNotice !== null) return;
     if (!game || !game.logs || game.logs.length === 0) return;
     if (!canRecord) {
       showToast(
@@ -1231,7 +1460,8 @@ export default function RecordPage() {
 
       // 게임 데이터 새로고침 (다른 기록자와의 동시 사용을 고려해 서버 기준으로 갱신)
       const response = await api.get<Game>(`/game/${game.id}`);
-      setGame(response.data);
+      localChangeRef.current += 1;
+      setGame((prev) => mergeServerGame(prev, response.data));
       // 성공 토스트를 띄우지 않는다 — 취소된 항목이 로그에서 곧바로 사라지는 것이
       // 이미 피드백이고, 토스트는 화면 하단 정중앙(=가로 모드의 로그 패널 자리)을
       // 3초간 가려 정작 그 확인을 방해했다. 실패했을 때만 알린다.
@@ -1296,6 +1526,7 @@ export default function RecordPage() {
               <li><strong>선수 버튼</strong>을 누르면 기록 항목 목록으로 바뀝니다.</li>
               <li><strong>기록 항목</strong>(2점, 어시, 리바 등)을 누르면 즉시 저장됩니다.</li>
               <li>잘못 입력했다면 가운데 <strong>↩ 되돌리기</strong> 버튼으로 취소하세요.</li>
+              <li>지난 기록은 로그 목록에서 <strong>길게 누르면</strong> 선수·항목을 고칠 수 있습니다.</li>
               <li>기록 입력은 <strong>로그인</strong>이 필요합니다.</li>
             </ol>
             <button onClick={dismissCoachmark}>시작하기</button>
@@ -1320,6 +1551,66 @@ export default function RecordPage() {
               {isChangingQuarter ? "쿼터 변경 중..." : "확인"}
             </button>
           </QuarterNoticeBox>
+        </CoachmarkOverlay>
+      )}
+      {editingLog && (
+        <CoachmarkOverlay onClick={closeEditLog}>
+          <EditLogBox
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-log-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 id="edit-log-title">기록 수정 ({formatQuarter(editingLog.quarter)})</h3>
+            {[leftTeam, rightTeam].map((team) => (
+              <div key={team.type}>
+                <EditSectionTitle>{team.name}</EditSectionTitle>
+                <EditChipGrid>
+                  {team.players.map((player) => (
+                    <EditChip
+                      key={player.id}
+                      type="button"
+                      $tone={team.type}
+                      $selected={editPlayerId === player.id}
+                      onClick={() => setEditPlayerId(player.id)}
+                    >
+                      {player.name}
+                    </EditChip>
+                  ))}
+                </EditChipGrid>
+              </div>
+            ))}
+            <EditSectionTitle>기록 항목</EditSectionTitle>
+            <EditChipGrid>
+              {logItems.map((item) => (
+                <EditChip
+                  key={item.id}
+                  type="button"
+                  $selected={editLogItemId === item.id}
+                  onClick={() => setEditLogItemId(item.id)}
+                >
+                  {item.name}
+                </EditChip>
+              ))}
+            </EditChipGrid>
+            <EditFooter>
+              <EditCancelButton type="button" onClick={closeEditLog}>
+                취소
+              </EditCancelButton>
+              <EditSaveButton
+                type="button"
+                onClick={handleSaveEditLog}
+                disabled={
+                  editPlayerId === null ||
+                  editLogItemId === null ||
+                  (editPlayerId === editingLog.playerId &&
+                    editLogItemId === editingLog.logitemId)
+                }
+              >
+                저장
+              </EditSaveButton>
+            </EditFooter>
+          </EditLogBox>
         </CoachmarkOverlay>
       )}
       <Container className="full-height">
@@ -1492,7 +1783,19 @@ export default function RecordPage() {
           </HistoryButtonContainer>
           <LogFeed>
             {processedLogs.map((log, index) => (
-              <LogHistoryItem key={log.id || index}>
+              <LogHistoryItem
+                key={log.id || index}
+                $editable={canEditLog(log)}
+                title={canEditLog(log) ? "길게 눌러 수정" : undefined}
+                onPointerDown={(event) => startLongPress(event, log)}
+                onPointerMove={moveLongPress}
+                onPointerUp={cancelLongPress}
+                onPointerLeave={cancelLongPress}
+                onPointerCancel={cancelLongPress}
+                onContextMenu={(event) => {
+                  if (canEditLog(log)) event.preventDefault();
+                }}
+              >
                 <LogHistoryPlayerName style={{
                   color: log.team === 'home' ? 'var(--primary-color)' : '#ef4444'
                 }}>
