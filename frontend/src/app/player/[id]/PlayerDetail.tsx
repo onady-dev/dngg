@@ -10,6 +10,9 @@ import {
   PlayerTeamImpact,
 } from "./types";
 import PlayerDetailClient from "./PlayerDetailClient";
+import PlayerSwitcher from "./PlayerSwitcher";
+import * as P from "./styles/PlayerDetailStyles";
+import * as S from "./styles/ReportStyles";
 import SeasonSelector from "@/app/components/SeasonSelector";
 import {
   useSeasonStore,
@@ -248,76 +251,78 @@ export default function PlayerDetail({ params }: PlayerDetailProps) {
   // 사라졌다 나타나고, 조회 실패 시엔 선택기가 없어 다른 시즌으로 되돌릴
   // 방법이 없다). 선택기는 항상 렌더하고, 그 아래 본문만 배타적으로 분기한다.
   // (rankings/page.tsx와 동일한 구조 — 커밋 bae7423 참고)
+  const refreshSeasons = async () => {
+    if (groupId === null) return;
+    try {
+      const data = await fetchSeasons(groupId);
+      setSeasons(data.seasons);
+      setCurrentSeasonId(data.currentSeasonId);
+      setSelection(
+        resolveSeasonSelection(
+          selectionByGroup[groupId],
+          data.seasons,
+          data.currentSeasonId,
+        ),
+      );
+    } catch (e) {
+      // 시즌 조회 실패는 조용히 무시하지 않고 로그만 남긴다 —
+      // 화면은 기존 선택/데이터를 유지한다(1단계 로직과 동일).
+      console.error("시즌 목록을 불러오지 못했습니다:", e);
+    }
+  };
+
+  // 로딩·에러·본문을 조기 반환으로 나누면 상단 바(시즌 선택기)까지 함께 가려진다
+  // (2단계 useEffect가 setLoading(true)를 부를 때마다 방금 조작한 선택기가
+  // 사라졌다 나타나고, 조회 실패 시엔 선택기가 없어 다른 시즌으로 되돌릴
+  // 방법이 없다). 상단 바는 항상 렌더하고, 그 아래 본문만 배타적으로 분기한다.
+  // (rankings/page.tsx와 동일한 구조 — 커밋 bae7423 참고)
+  // 상단 바는 고정 헤더에 가리지 않도록 헤더 높이를 비우는 Container 안에 둔다.
   return (
-    <div className="min-h-screen bg-white">
-      {groupId !== null && (
-        <div style={{ padding: "16px 16px 0" }}>
-          <SeasonSelector
-            groupId={groupId}
-            seasons={seasons}
-            currentSeasonId={currentSeasonId}
-            selection={selection}
-            canManage={canManage}
-            onChange={handleSeasonChange}
-            onSeasonsChanged={async () => {
-              try {
-                const data = await fetchSeasons(groupId);
-                setSeasons(data.seasons);
-                setCurrentSeasonId(data.currentSeasonId);
-                setSelection(
-                  resolveSeasonSelection(
-                    selectionByGroup[groupId],
-                    data.seasons,
-                    data.currentSeasonId,
-                  ),
-                );
-              } catch (e) {
-                // 시즌 조회 실패는 조용히 무시하지 않고 로그만 남긴다 —
-                // 화면은 기존 선택/데이터를 유지한다(1단계 로직과 동일).
-                console.error("시즌 목록을 불러오지 못했습니다:", e);
-              }
-            }}
+    <P.Container>
+      <S.Column>
+        <S.TopBar>
+          {groupId !== null && (
+            <SeasonSelector
+              compact
+              groupId={groupId}
+              seasons={seasons}
+              currentSeasonId={currentSeasonId}
+              selection={selection}
+              canManage={canManage}
+              onChange={handleSeasonChange}
+              onSeasonsChanged={refreshSeasons}
+            />
+          )}
+          <PlayerSwitcher
+            players={groupPlayers}
+            currentPlayerId={Number(playerId)}
+            currentPlayerName={player?.name}
           />
-        </div>
-      )}
+        </S.TopBar>
 
-      {loading && (
-        <div
-          className="flex items-center justify-center"
-          style={{ minHeight: "50vh" }}
-        >
-          <div className="text-center">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">
-              데이터를 불러오는 중...
-            </h2>
-          </div>
-        </div>
-      )}
+        {loading && (
+          <S.StateBox>
+            <h2>데이터를 불러오는 중...</h2>
+          </S.StateBox>
+        )}
 
-      {!loading && (error || !player) && (
-        <div
-          className="flex items-center justify-center"
-          style={{ minHeight: "50vh" }}
-        >
-          <div className="text-center">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">
-              데이터를 불러오는데 실패했습니다
-            </h2>
-            <p className="text-gray-600">잠시 후 다시 시도해주세요.</p>
-          </div>
-        </div>
-      )}
+        {!loading && (error || !player) && (
+          <S.StateBox>
+            <h2>데이터를 불러오는데 실패했습니다</h2>
+            <p>잠시 후 다시 시도해주세요.</p>
+          </S.StateBox>
+        )}
 
-      {!loading && !error && player && (
-        <PlayerDetailClient
-          player={player}
-          gameRecords={gameRecords}
-          allLogItemNames={allLogItemNames}
-          contribution={contribution}
-          teamImpact={teamImpact}
-          groupPlayers={groupPlayers}
-        />
-      )}
-    </div>
+        {!loading && !error && player && (
+          <PlayerDetailClient
+            player={player}
+            gameRecords={gameRecords}
+            allLogItemNames={allLogItemNames}
+            contribution={contribution}
+            teamImpact={teamImpact}
+          />
+        )}
+      </S.Column>
+    </P.Container>
   );
 }

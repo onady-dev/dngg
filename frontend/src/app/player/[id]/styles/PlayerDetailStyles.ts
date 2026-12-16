@@ -247,30 +247,42 @@ export const AverageRow = styled.tr`
 /* 선수 전환 콤보박스 */
 export const SwitcherWrap = styled.div`
   position: relative;
-  margin-top: 0.75rem;
-  max-width: 320px;
+  flex: 1;
+  min-width: 0;
 
-  @media (max-width: 640px) {
-    max-width: 100%;
+  /* 시안의 드롭다운 표시(▾) — 클릭은 입력창이 받는다 */
+  &::after {
+    content: "▾";
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 12px;
+    color: #64748b;
+    pointer-events: none;
   }
 `;
 
 export const SwitcherInput = styled.input`
   width: 100%;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.875rem;
-  color: #1e293b;
-  background-color: #f8fafc;
+  height: 44px;
+  padding: 0 28px 0 12px;
+  font-size: 14px;
+  color: #334155;
+  background-color: white;
   border: 1px solid #e2e8f0;
-  border-radius: 0.5rem;
+  border-radius: 10px;
   outline: none;
+  text-overflow: ellipsis;
 
   &::placeholder {
-    color: #94a3b8;
+    color: #334155;
   }
   &:focus {
     border-color: #2563eb;
-    background-color: white;
+  }
+  &:focus::placeholder {
+    color: #94a3b8;
   }
 `;
 

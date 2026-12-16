@@ -21,6 +21,33 @@ export const Column = styled.div`
   color: #0f172a;
 `;
 
+// 시안 상단의 [시즌 ▾][선수 전환 ▾] 한 줄
+export const TopBar = styled.div`
+  display: flex;
+  gap: 8px;
+  align-items: center;
+`;
+
+export const StateBox = styled.div`
+  min-height: 40vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+
+  h2 {
+    margin: 0 0 12px;
+    font-size: 22px;
+    font-weight: 700;
+    color: #0f172a;
+  }
+  p {
+    margin: 0;
+    color: #64748b;
+  }
+`;
+
 export const Card = styled.section`
   background: #fff;
   border: 1px solid #e2e8f0;

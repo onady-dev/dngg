@@ -3,19 +3,16 @@
 import React from "react";
 import {
   GameRecord,
-  GroupPlayer,
   Player,
   PlayerContribution,
   PlayerTeamImpact,
 } from "./types";
-import PlayerSwitcher from "./PlayerSwitcher";
 import ContributionCard from "./ContributionCard";
 import SeasonReportCard from "./SeasonReportCard";
 import TeamShareCard from "./TeamShareCard";
 import ChemistryCard from "./ChemistryCard";
 import RecentGamesCard from "./RecentGamesCard";
 import { buildHeadline, buildSummary, recordText } from "./report";
-import * as P from "./styles/PlayerDetailStyles";
 import * as S from "./styles/ReportStyles";
 
 interface PlayerDetailClientProps {
@@ -24,17 +21,16 @@ interface PlayerDetailClientProps {
   allLogItemNames: string[];
   contribution: PlayerContribution | null;
   teamImpact: PlayerTeamImpact | null;
-  groupPlayers: GroupPlayer[];
 }
 
-// 선수 리포트 (선수 상세 페이지 조합안 D: 팀 공헌형 축·구성 + 기록 스탯형 톤)
+// 선수 리포트 본문 (선수 상세 페이지 조합안 D: 팀 공헌형 축·구성 + 기록 스탯형 톤).
+// 상단 바(시즌 선택·선수 전환)는 로딩 중에도 보이도록 PlayerDetail이 그린다.
 export default function PlayerDetailClient({
   player,
   gameRecords,
   allLogItemNames,
   contribution,
   teamImpact,
-  groupPlayers,
 }: PlayerDetailClientProps) {
   const headline = buildHeadline(player.name, contribution, teamImpact);
 
@@ -51,10 +47,7 @@ export default function PlayerDetailClient({
     .join(" · ");
 
   return (
-    <P.Container>
-      <S.Column>
-        <PlayerSwitcher players={groupPlayers} currentPlayerId={player.id} />
-
+    <>
         <S.Hero>
           <S.HeroMeta>{meta}</S.HeroMeta>
           <S.HeroTitle>
@@ -84,7 +77,6 @@ export default function PlayerDetailClient({
           summaries={teamImpact?.games ?? []}
           logItemNames={allLogItemNames}
         />
-      </S.Column>
-    </P.Container>
+    </>
   );
 }

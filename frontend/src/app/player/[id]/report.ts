@@ -54,7 +54,9 @@ export function buildSummary(
   const closeMargin = contribution?.closeMargin ?? 5;
   if (impact.clutch.games > 0) {
     parts.push(
-      `${closeMargin}점 차 이내 접전 ${impact.clutch.games}경기에서 ${impact.clutch.wins}승을 챙겼어요.`,
+      impact.clutch.wins > 0
+        ? `${closeMargin}점 차 이내 접전 ${impact.clutch.games}경기에서 ${impact.clutch.wins}승을 챙겼어요.`
+        : `${closeMargin}점 차 이내 접전 ${impact.clutch.games}경기에서는 아직 승리가 없어요.`,
     );
   }
   if (impact.avgMargin > 0) {

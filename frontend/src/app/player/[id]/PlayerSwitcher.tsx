@@ -8,9 +8,14 @@ import * as S from "./styles/PlayerDetailStyles";
 interface PlayerSwitcherProps {
   players: GroupPlayer[];
   currentPlayerId: number;
+  currentPlayerName?: string;
 }
 
-export default function PlayerSwitcher({ players, currentPlayerId }: PlayerSwitcherProps) {
+export default function PlayerSwitcher({
+  players,
+  currentPlayerId,
+  currentPlayerName,
+}: PlayerSwitcherProps) {
   const router = useRouter();
   const wrapRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
@@ -73,7 +78,9 @@ export default function PlayerSwitcher({ players, currentPlayerId }: PlayerSwitc
       <S.SwitcherInput
         type="text"
         value={query}
-        placeholder="다른 선수 검색…"
+        placeholder={
+          currentPlayerName ? `선수 전환: ${currentPlayerName}` : "선수 전환"
+        }
         aria-label="다른 선수 검색"
         onChange={(e) => {
           setQuery(e.target.value);
