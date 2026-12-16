@@ -127,7 +127,17 @@ const Table = styled.table`
   td {
     padding: 0;
     border-bottom: 1px solid #e2e8f0;
+    border-right: 1px solid #e9eef4;
     background: white;
+  }
+
+  /* 열 경계선은 가로줄보다 옅게, 선수 이름 열만 가로줄과 같은 진하기로 구분한다 */
+  tr > :first-child {
+    border-right-color: #e2e8f0;
+  }
+
+  tr > :last-child {
+    border-right: none;
   }
 
   thead th {
