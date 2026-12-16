@@ -157,3 +157,13 @@ dngg.one ──DNS(Namecheap)──→ EIP 3.34.242.163 ──→ EC2 t2.micro (
 - **보안 그룹의 SSH(22)를 좁히지 말 것.** CI 배포가 SSH로 서버에 붙는다. 좁히면 이미지는 빌드·푸시되지만 서버에 반영되지 않아 **초록불인 채로 구버전이 계속 돈다** (2026-08-10에 실제로 겪음).
 
 수직 확장(t3.small, +$9/월)은 동시 100명에서 p95 10ms·실패 0건으로 검증됐고 절차도 리허설을 마쳤다 — 다만 다운타임 2~3분이 들고, **`docker compose stop`으로 내린 컨테이너는 `restart: always`로 살아나지 않으므로 기동 후 `docker compose up -d`가 필요하다.**
+
+## Agent skills
+
+### Issue tracker
+
+Issues are tracked in this repository's GitHub Issues. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+This repository uses a single-context domain-doc layout. See `docs/agents/domain.md`.
