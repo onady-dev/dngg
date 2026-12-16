@@ -6,7 +6,7 @@ interface Props {
   dates: string[]; // 최신순 정렬 전제
   selectedDate: string;
   onChange: (date: string) => void;
-  summary?: string; // 모바일 날짜 줄 오른쪽에 표시
+  summary?: string; // 날짜 줄 오른쪽 끝에 표시
 }
 
 const formatDateDisplay = (dateStr: string) =>
@@ -17,11 +17,12 @@ const formatDateDisplay = (dateStr: string) =>
     weekday: 'short',
   });
 
-// 모바일 한 줄용: 올해 날짜면 연도를 뺀다
+// 날짜 줄용: 올해 날짜면 연도를 뺀다
 const formatShortDate = (dateStr: string) => {
   const date = new Date(dateStr);
   return date.toLocaleDateString('ko-KR', {
-    year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+    year:
+      date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
     month: 'long',
     day: 'numeric',
     weekday: 'short',
@@ -35,38 +36,42 @@ const DateNavigator = ({ dates, selectedDate, onChange, summary }: Props) => {
 
   return (
     <Nav>
-      <ArrowButton
-        type="button"
-        disabled={!hasOlder}
-        onClick={() => onChange(dates[index + 1])}
-        aria-label="이전 날짜"
-      >
-        ◀
-      </ArrowButton>
-      <DateLabelWrapper>
-        <FullDate>{formatDateDisplay(selectedDate)}</FullDate>
-        <ShortDate>{formatShortDate(selectedDate)}</ShortDate>
-        {/* 라벨 위에 투명 select를 겹쳐 탭하면 네이티브 날짜 목록이 열린다 */}
-        <HiddenSelect
-          value={selectedDate}
-          onChange={(e) => onChange(e.target.value)}
-          aria-label="날짜 선택"
+      <Pager>
+        <ArrowButton
+          type="button"
+          disabled={!hasOlder}
+          onClick={() => onChange(dates[index + 1])}
+          aria-label="이전 날짜"
         >
-          {dates.map((date) => (
-            <option key={date} value={date}>
-              {formatDateDisplay(date)}
-            </option>
-          ))}
-        </HiddenSelect>
-      </DateLabelWrapper>
-      <ArrowButton
-        type="button"
-        disabled={!hasNewer}
-        onClick={() => onChange(dates[index - 1])}
-        aria-label="다음 날짜"
-      >
-        ▶
-      </ArrowButton>
+          ◀
+        </ArrowButton>
+        <DateLabelWrapper>
+          <DateLabel>
+            {formatShortDate(selectedDate)}
+            <Caret aria-hidden="true">▾</Caret>
+          </DateLabel>
+          {/* 라벨 위에 투명 select를 겹쳐 탭하면 네이티브 날짜 목록이 열린다 */}
+          <HiddenSelect
+            value={selectedDate}
+            onChange={(e) => onChange(e.target.value)}
+            aria-label="날짜 선택"
+          >
+            {dates.map((date) => (
+              <option key={date} value={date}>
+                {formatDateDisplay(date)}
+              </option>
+            ))}
+          </HiddenSelect>
+        </DateLabelWrapper>
+        <ArrowButton
+          type="button"
+          disabled={!hasNewer}
+          onClick={() => onChange(dates[index - 1])}
+          aria-label="다음 날짜"
+        >
+          ▶
+        </ArrowButton>
+      </Pager>
       {summary && <Summary>{summary}</Summary>}
     </Nav>
   );
@@ -75,30 +80,37 @@ const DateNavigator = ({ dates, selectedDate, onChange, summary }: Props) => {
 const Nav = styled.div`
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  width: 100%;
-
-  @media (min-width: 768px) {
-    width: auto;
-    min-width: 320px;
-  }
+  gap: 1rem;
+  flex: 1;
+  min-width: 0;
 
   @media (max-width: 767px) {
-    justify-content: flex-start;
     gap: 0;
+    width: 100%;
     height: 44px;
     padding-right: 12px;
   }
 `;
 
+const Pager = styled.div`
+  display: flex;
+  align-items: center;
+
+  @media (min-width: 768px) {
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+  }
+`;
+
 const ArrowButton = styled.button`
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #e2e8f0;
-  border-radius: 0.375rem;
-  background: white;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: none;
   color: #475569;
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   cursor: pointer;
 
   &:disabled {
@@ -107,47 +119,40 @@ const ArrowButton = styled.button`
   }
 
   &:not(:disabled):hover {
-    border-color: #3b82f6;
-    color: #3b82f6;
+    background: #f1f5f9;
+    color: #1d4ed8;
   }
 
   @media (max-width: 767px) {
     width: 44px;
     height: 44px;
-    padding: 0;
-    border: none;
-    background: none;
+    font-size: 0.875rem;
   }
 `;
 
 const DateLabelWrapper = styled.div`
   position: relative;
-  flex: 1;
-  text-align: center;
+  padding: 0 8px;
+  line-height: 36px;
 
   @media (max-width: 767px) {
-    flex: none;
+    padding: 0;
     line-height: 44px;
   }
 `;
 
 const DateLabel = styled.span`
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: #1e293b;
-`;
-
-const FullDate = styled(DateLabel)`
-  @media (max-width: 767px) {
-    display: none;
-  }
-`;
-
-const ShortDate = styled(DateLabel)`
   font-size: 1rem;
   font-weight: 700;
+  color: #0f172a;
+`;
 
-  @media (min-width: 768px) {
+const Caret = styled.span`
+  margin-left: 4px;
+  font-size: 0.75rem;
+  color: #64748b;
+
+  @media (max-width: 767px) {
     display: none;
   }
 `;
@@ -159,7 +164,7 @@ const Summary = styled.span`
   color: #475569;
 
   @media (min-width: 768px) {
-    display: none;
+    font-size: 14px;
   }
 `;
 

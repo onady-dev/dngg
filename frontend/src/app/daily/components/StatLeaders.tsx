@@ -11,7 +11,7 @@ interface Props {
   stats: StatDef[];
 }
 
-const MobileStatLeaders = ({ records, stats }: Props) => {
+const StatLeaders = ({ records, stats }: Props) => {
   const [selectedKey, setSelectedKey] = useState('efficiency');
   const categories = stats.filter((stat) => stat.isLeaderCategory);
   const selected =
@@ -84,6 +84,11 @@ const Section = styled.section`
   padding: 14px 8px 24px;
   border-top: 8px solid #f1f5f9;
   color: #0f172a;
+
+  @media (min-width: 768px) {
+    padding: 0;
+    border-top: none;
+  }
 `;
 
 const Title = styled.h2`
@@ -188,4 +193,4 @@ const Value = styled.span`
   font-variant-numeric: tabular-nums;
 `;
 
-export default MobileStatLeaders;
+export default StatLeaders;

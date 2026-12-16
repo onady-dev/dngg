@@ -11,7 +11,7 @@ import DateNavigator from './components/DateNavigator';
 import GameSummaryCards from './components/GameSummaryCards';
 import RecordsTable from './components/RecordsTable';
 import MobileBoxScore from './components/MobileBoxScore';
-import MobileStatLeaders from './components/MobileStatLeaders';
+import StatLeaders from './components/StatLeaders';
 import SectionError from './components/SectionError';
 import { GameSummary, LogItemDef, PlayerRecord } from './types';
 import { buildStats } from './stats';
@@ -153,22 +153,28 @@ const DailyPage = () => {
           onRetry={() => logitemsQuery.refetch()}
         />
       ) : (
-        <>
-          {/* 모바일은 기록이 있을 때만 압축 표로 바꾸고, 로딩·빈 상태는 공용 표가 맡는다 */}
-          <TableArea $desktopOnly={hasRecords}>
-            <RecordsTable
-              records={records}
-              logItems={logitemsQuery.data ?? []}
-              loading={recordsLoading}
-            />
-          </TableArea>
+        <Body>
+          <Main>
+            {/* 모바일은 기록이 있을 때만 압축 표로 바꾸고, 로딩·빈 상태는 공용 표가 맡는다 */}
+            <TableArea $desktopOnly={hasRecords}>
+              <RecordsTable
+                records={records}
+                stats={stats}
+                loading={recordsLoading}
+              />
+            </TableArea>
+            {hasRecords && (
+              <MobileOnly>
+                <MobileBoxScore records={records} stats={stats} />
+              </MobileOnly>
+            )}
+          </Main>
           {hasRecords && (
-            <MobileOnly>
-              <MobileBoxScore records={records} stats={stats} />
-              <MobileStatLeaders records={records} stats={stats} />
-            </MobileOnly>
+            <Aside>
+              <StatLeaders records={records} stats={stats} />
+            </Aside>
           )}
-        </>
+        </Body>
       )}
     </Container>
   );
@@ -199,8 +205,8 @@ const Header = styled.div`
     background: white;
     flex-direction: row;
     align-items: center;
-    justify-content: space-between;
-    padding-top: 0;
+    gap: 1rem;
+    padding: 0.5rem 0;
   }
 `;
 
@@ -218,6 +224,31 @@ const PageTitle = styled(Title)`
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+`;
+
+// 넓은 화면은 표 옆에 부문별 톱3를 두고, 그보다 좁으면 표 아래로 쌓는다.
+const Body = styled.div`
+  @media (min-width: 1024px) {
+    display: flex;
+    align-items: flex-start;
+    gap: 24px;
+  }
+`;
+
+const Main = styled.div`
+  flex: 1;
+  min-width: 0;
+`;
+
+const Aside = styled.aside`
+  @media (min-width: 768px) {
+    margin-top: 32px;
+  }
+
+  @media (min-width: 1024px) {
+    flex: 0 0 340px;
+    margin-top: 0;
   }
 `;
 

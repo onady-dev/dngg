@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import styled from 'styled-components';
 import { PlayerRecord } from '../types';
-import { buildRankMap, compareByRank, StatDef } from '../stats';
+import { StatDef } from '../stats';
+import { useBoxScore } from '../useBoxScore';
 
 interface Props {
   records: PlayerRecord[];
@@ -18,33 +18,11 @@ const EFF_WIDTH = 37;
 const SCROLL_COLUMN_WIDTH = 44;
 
 const MobileBoxScore = ({ records, stats }: Props) => {
-  const [sort, setSort] = useState<{ key: string; desc: boolean } | null>(null);
-  const scrolls = stats.length > MAX_FIT_COLUMNS;
-
-  const rankById = useMemo(() => buildRankMap(records), [records]);
-  const bestByKey = useMemo(
-    () =>
-      new Map(
-        stats.map((stat) => [stat.key, Math.max(...records.map(stat.get))]),
-      ),
-    [records, stats],
+  const { sort, sorted, rankById, toggleSort, isBest } = useBoxScore(
+    records,
+    stats,
   );
-
-  const sorted = useMemo(() => {
-    const base = [...records].sort(compareByRank);
-    const stat = sort && stats.find((s) => s.key === sort.key);
-    if (!stat) return base;
-    return base.sort(
-      (a, b) => (stat.get(b) - stat.get(a)) * (sort.desc ? 1 : -1),
-    );
-  }, [records, stats, sort]);
-
-  // 내림차순 → 오름차순 → 기본 순위
-  const toggleSort = (key: string) =>
-    setSort((prev) => {
-      if (prev?.key !== key) return { key, desc: true };
-      return prev.desc ? { key, desc: false } : null;
-    });
+  const scrolls = stats.length > MAX_FIT_COLUMNS;
 
   return (
     <section aria-label="선수별 전체 기록">
@@ -54,7 +32,9 @@ const MobileBoxScore = ({ records, stats }: Props) => {
             scrolls
               ? {
                   width:
-                    NAME_WIDTH + EFF_WIDTH + (stats.length - 1) * SCROLL_COLUMN_WIDTH,
+                    NAME_WIDTH +
+                    EFF_WIDTH +
+                    (stats.length - 1) * SCROLL_COLUMN_WIDTH,
                 }
               : undefined
           }
@@ -69,7 +49,9 @@ const MobileBoxScore = ({ records, stats }: Props) => {
                     key={stat.key}
                     scope="col"
                     style={
-                      stat.key === 'efficiency' ? { width: EFF_WIDTH } : undefined
+                      stat.key === 'efficiency'
+                        ? { width: EFF_WIDTH }
+                        : undefined
                     }
                     aria-sort={
                       active ? (sort.desc ? 'descending' : 'ascending') : 'none'
@@ -107,16 +89,10 @@ const MobileBoxScore = ({ records, stats }: Props) => {
                   </NameCell>
                   {stats.map((stat) => {
                     const value = stat.get(record);
-                    // 승점은 같은 팀이 모두 1위가 되기 쉬워 강조에서 뺀다.
-                    const best =
-                      stat.higherIsBetter &&
-                      stat.key !== 'matchPoints' &&
-                      value > 0 &&
-                      value === bestByKey.get(stat.key);
                     return (
                       <StatCell
                         key={stat.key}
-                        $best={best}
+                        $best={isBest(stat, value)}
                         $muted={value === 0}
                         $strong={
                           stat.key === 'efficiency' || stat.key === 'total'
@@ -260,7 +236,11 @@ const Name = styled.span`
   font-weight: 600;
 `;
 
-const StatCell = styled.td<{ $best: boolean; $muted: boolean; $strong: boolean }>`
+const StatCell = styled.td<{
+  $best: boolean;
+  $muted: boolean;
+  $strong: boolean;
+}>`
   text-align: center;
   font-size: 13px;
   font-weight: ${({ $best, $strong }) => ($best || $strong ? 700 : 400)};
