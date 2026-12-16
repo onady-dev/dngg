@@ -7,7 +7,7 @@ export const Container = styled.div`
   margin: calc(var(--header-height) + 4px) auto 0;
   padding: 1rem;
   min-height: calc(100vh - var(--header-height) - 4px);
-  background-color: #f8fafc;
+  background-color: #fff;
 
   @media (min-width: 768px) {
     padding: 1.5rem;
@@ -18,230 +18,74 @@ export const Container = styled.div`
   }
 `;
 
-export const Header = styled.div`
-  margin-bottom: 2rem;
-`;
-
-export const GroupSelector = styled.div`
+export const Toolbar = styled.div`
   display: flex;
-  gap: 0.75rem;
-  margin-bottom: 1.5rem;
-  overflow-x: auto;
-  padding-bottom: 0.5rem;
-  -webkit-overflow-scrolling: touch;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
 
-  &::-webkit-scrollbar {
-    height: 4px;
-  }
-
-  &::-webkit-scrollbar-track {
-    background: #f1f5f9;
-    border-radius: 2px;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
-    border-radius: 2px;
+  @media (min-width: 768px) {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
   }
 `;
 
-export const GroupButton = styled.button<{ isSelected?: boolean }>`
-  padding: 0.5rem 1rem;
-  border-radius: 9999px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  white-space: nowrap;
-  transition: all 0.2s;
-  background-color: ${(props) => (props.isSelected ? "#2563eb" : "#fff")};
-  color: ${(props) => (props.isSelected ? "#fff" : "#64748b")};
-  border: 1px solid ${(props) => (props.isSelected ? "#2563eb" : "#e2e8f0")};
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+// 모바일에서는 헤더가 페이지를 알려주므로 스크린리더용으로만 남긴다.
+export const PageTitle = styled.h1`
+  font-size: 1.5rem;
+  font-weight: 600;
 
-  &:hover {
-    background-color: ${(props) => (props.isSelected ? "#1d4ed8" : "#f8fafc")};
+  @media (max-width: 767px) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+`;
+
+// 공용 SeasonSelector의 아래 여백을 툴바 간격(gap)으로 대신한다.
+export const SeasonSlot = styled.div`
+  & > div {
+    margin-bottom: 0;
   }
 
-  @media (max-width: 640px) {
-    padding: 0.375rem 0.75rem;
-    font-size: 0.8125rem;
+  @media (min-width: 768px) {
+    width: 320px;
   }
 `;
 
 export const TabContainer = styled.div`
-  display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1.5rem;
-  border-bottom: 1px solid #e2e8f0;
-  padding-bottom: 0.5rem;
-`;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 3px;
+  border-radius: 10px;
+  background: #f1f5f9;
 
-export const TabButton = styled.button<{ isSelected?: boolean }>`
-  padding: 0.5rem 1rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: ${(props) => (props.isSelected ? "#2563eb" : "#64748b")};
-  border-bottom: 2px solid ${(props) => (props.isSelected ? "#2563eb" : "transparent")};
-  transition: all 0.2s;
-
-  &:hover {
-    color: ${(props) => (props.isSelected ? "#2563eb" : "#1e293b")};
-  }
-
-  @media (max-width: 640px) {
-    padding: 0.375rem 0.75rem;
-    font-size: 0.8125rem;
+  @media (min-width: 768px) {
+    width: 240px;
+    margin-left: auto;
   }
 `;
 
-export const RankingCard = styled.div`
-  background-color: white;
-  border-radius: 1rem;
-  overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-  border: 1px solid rgba(0, 0, 0, 0.05);
-  margin-bottom: 1rem;
-
-  @media (max-width: 640px) {
-    border-radius: 0.75rem;
-  }
-`;
-
-export const RankingHeader = styled.div<{ isExpanded?: boolean }>`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 1rem 1.25rem;
+export const TabButton = styled.button<{ $selected?: boolean }>`
+  height: 34px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  background: ${({ $selected }) => ($selected ? "#fff" : "transparent")};
+  color: ${({ $selected }) => ($selected ? "#0f172a" : "#475569")};
+  box-shadow: ${({ $selected }) =>
+    $selected ? "0 1px 2px rgba(15, 23, 42, 0.12)" : "none"};
   cursor: pointer;
-  background-color: ${(props) => (props.isExpanded ? "#f8fafc" : "white")};
-  border-bottom: 1px solid ${(props) => (props.isExpanded ? "#e2e8f0" : "transparent")};
-  transition: all 0.2s;
 
-  &:hover {
-    background-color: #f8fafc;
-  }
-
-  @media (max-width: 640px) {
-    padding: 0.875rem 1rem;
-  }
-`;
-
-export const RankingTitle = styled.h2`
-  font-size: 1.125rem;
-  font-weight: 600;
-  color: #1e293b;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-
-  @media (max-width: 640px) {
-    font-size: 1rem;
-  }
-`;
-
-export const TopThree = styled.div`
-  border-bottom: 1px solid #e2e8f0;
-`;
-
-export const RankingContent = styled.div<{ isExpanded?: boolean }>`
-  display: ${(props) => (props.isExpanded ? "block" : "none")};
-  padding: 0.5rem 0;
-`;
-
-export const PlayerList = styled.div`
-  display: flex;
-  flex-direction: column;
-`;
-
-export const PlayerItem = styled.div<{ isTop?: boolean }>`
-  display: flex;
-  align-items: center;
-  padding: 0.75rem 1.25rem;
-  border-bottom: 1px solid #f1f5f9;
-  transition: background-color 0.2s;
-  background-color: ${(props) => (props.isTop ? "#f8fafc" : "white")};
-
-  &:last-child {
-    border-bottom: none;
-  }
-
-  &:hover {
-    background-color: ${(props) => (props.isTop ? "#f1f5f9" : "#f8fafc")};
-  }
-
-  @media (max-width: 640px) {
-    padding: 0.625rem 1rem;
-  }
-`;
-
-export const Rank = styled.span<{ isTop?: boolean }>`
-  font-size: ${(props) => (props.isTop ? "1.125rem" : "1rem")};
-  font-weight: 600;
-  color: ${(props) => {
-    if (!props.isTop) return "#64748b";
-    switch (Number(props.children)) {
-      case 1:
-        return "#fbbf24";
-      case 2:
-        return "#94a3b8";
-      case 3:
-        return "#b45309";
-      default:
-        return "#64748b";
-    }
-  }};
-  width: 2.5rem;
-
-  @media (max-width: 640px) {
-    font-size: ${(props) => (props.isTop ? "1rem" : "0.875rem")};
-    width: 2rem;
-  }
-`;
-
-export const PlayerInfo = styled.div`
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-width: 0;
-`;
-
-export const PlayerName = styled.span`
-  font-size: 0.9375rem;
-  font-weight: 500;
-  color: #1e293b;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-
-  @media (max-width: 640px) {
-    font-size: 0.875rem;
-  }
-`;
-
-export const PlayerBadge = styled.span`
-  padding: 0.25rem 0.5rem;
-  background-color: #f1f5f9;
-  color: #64748b;
-  border-radius: 9999px;
-  font-size: 0.75rem;
-  font-weight: 500;
-  white-space: nowrap;
-
-  @media (max-width: 640px) {
-    padding: 0.125rem 0.375rem;
-    font-size: 0.6875rem;
-  }
-`;
-
-export const StatValue = styled.span<{ isPositive?: boolean }>`
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: ${(props) => (props.isPositive ? "#2563eb" : "#dc2626")};
-  margin-left: auto;
-  white-space: nowrap;
-
-  @media (max-width: 640px) {
-    font-size: 0.875rem;
+  &:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 1px;
   }
 `;
 
