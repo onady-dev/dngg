@@ -7,11 +7,24 @@ import { SubscriptionService } from './subscription.service';
 import { SubscriptionController } from './subscription.controller';
 import { TossBillingClient } from './toss-billing.client';
 import { SubscriptionRenewalCron } from './subscription-renewal.cron';
+import { CompReminderService } from './comp-reminder.service';
+import { CompReminderCron } from './comp-reminder.cron';
+import { User } from 'src/entities/User.entity';
+import { MailModule } from '../mail/mail.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Subscription, Payment, Group])],
+  imports: [
+    TypeOrmModule.forFeature([Subscription, Payment, Group, User]),
+    MailModule,
+  ],
   controllers: [SubscriptionController],
-  providers: [SubscriptionService, TossBillingClient, SubscriptionRenewalCron],
+  providers: [
+    SubscriptionService,
+    TossBillingClient,
+    SubscriptionRenewalCron,
+    CompReminderService,
+    CompReminderCron,
+  ],
   exports: [SubscriptionService],
 })
 export class SubscriptionModule {}
