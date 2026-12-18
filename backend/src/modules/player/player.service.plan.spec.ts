@@ -46,6 +46,7 @@ describe('PlayerService 무료 플랜', () => {
     ).toHaveBeenCalledWith(3, undefined, SINCE);
     expect(result.locked).toBe(true);
     expect(result.ovr).toBeNull();
+    expect(result.windowDays).toBe(30);
     expect(result.rank).toBeNull();
     expect(Array.isArray(result.axes)).toBe(true);
   });
@@ -87,19 +88,22 @@ describe('PlayerService 무료 플랜', () => {
 
 describe('plan-mask', () => {
   test('maskContribution은 레이더용 환산 점수를 남기고 원값·OVR·순위·출석을 숨긴다', () => {
-    const masked = maskContribution({
-      playerId: 7,
-      groupId: 3,
-      hasData: true,
-      poolSize: 10,
-      ovr: 88,
-      rank: 2,
-      attendance: { played: 5, total: 6 },
-      closeMargin: 5,
-      axes: [
-        { key: 'win', label: '승리', score: 90, groupAvgScore: 70, raw: 2.4 },
-      ],
-    });
+    const masked = maskContribution(
+      {
+        playerId: 7,
+        groupId: 3,
+        hasData: true,
+        poolSize: 10,
+        ovr: 88,
+        rank: 2,
+        attendance: { played: 5, total: 6 },
+        closeMargin: 5,
+        axes: [
+          { key: 'win', label: '승리', score: 90, groupAvgScore: 70, raw: 2.4 },
+        ],
+      },
+      30,
+    );
     expect(masked).toMatchObject({
       ovr: null,
       rank: null,
@@ -122,7 +126,7 @@ describe('plan-mask', () => {
       bestTeammates: [{ playerId: 2 }],
     };
     for (const f of TEAM_IMPACT_LOCKED_FIELDS) full[f] = 1;
-    const masked: any = maskTeamImpact(full);
+    const masked: any = maskTeamImpact(full, 30);
     for (const f of TEAM_IMPACT_LOCKED_FIELDS) expect(masked[f]).toBeNull();
     expect(masked.bestTeammates).toEqual([]);
     expect(masked.contributions).toEqual(full.contributions);

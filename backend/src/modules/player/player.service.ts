@@ -147,7 +147,9 @@ export class PlayerService {
       targetPlayerId: id,
       groupId,
     });
-    return scope.plan.tier === 'free' ? maskTeamImpact(result) : result;
+    return scope.plan.tier === 'free'
+      ? maskTeamImpact(result, scope.plan.windowDays)
+      : result;
   }
 
   // 팀 공헌 지수: 승패·출석 기반 6축을 그룹 내 상대평가한다(종목 무관).
@@ -176,6 +178,8 @@ export class PlayerService {
       targetPlayerId: id,
       groupId,
     });
-    return scope.plan.tier === 'free' ? maskContribution(result) : result;
+    return scope.plan.tier === 'free'
+      ? maskContribution(result, scope.plan.windowDays)
+      : result;
   }
 }

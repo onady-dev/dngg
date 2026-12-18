@@ -20,9 +20,14 @@ export type LockedContribution = Omit<
   rank: null;
   attendance: null;
   locked: true;
+  // 무료 플랜이 집계한 최근 기간(일)
+  windowDays: number;
 };
 
-export function maskContribution(c: PlayerContribution): LockedContribution {
+export function maskContribution(
+  c: PlayerContribution,
+  windowDays: number,
+): LockedContribution {
   return {
     ...c,
     ovr: null,
@@ -31,6 +36,7 @@ export function maskContribution(c: PlayerContribution): LockedContribution {
     // 레이더는 환산 점수(score·groupAvgScore)만 그린다. 원값은 누적 수치라 숨긴다.
     axes: c.axes.map((axis) => ({ ...axis, raw: null })),
     locked: true,
+    windowDays,
   };
 }
 
@@ -58,13 +64,18 @@ export type LockedTeamImpact = Omit<
   // 프론트가 배열로 다루므로 null 대신 빈 배열
   bestTeammates: [];
   locked: true;
+  windowDays: number;
 };
 
-export function maskTeamImpact(t: PlayerTeamImpact): LockedTeamImpact {
+export function maskTeamImpact(
+  t: PlayerTeamImpact,
+  windowDays: number,
+): LockedTeamImpact {
   const masked = { ...t } as Record<string, unknown>;
   for (const field of TEAM_IMPACT_LOCKED_FIELDS) masked[field] = null;
   masked.bestTeammates = [];
   masked.locked = true;
+  masked.windowDays = windowDays;
   // 남는 것: playerId, groupId, finishedGames, hasData,
   // contributions(팀 내 비중 공유 카드), games(최근 경기)
   return masked as unknown as LockedTeamImpact;
