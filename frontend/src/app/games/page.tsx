@@ -15,7 +15,6 @@ import { useMounted } from "../lib/useMounted";
 import NoGroupSelected from "../components/NoGroupSelected";
 import { fetchTeams } from "@/lib/teamApi";
 import { fetchSeasons, Season } from "@/lib/seasonApi";
-import { useQuery } from "@tanstack/react-query";
 import GameSeasonActionBar from "./components/GameSeasonActionBar";
 import { assignGameSeason, fetchFinishedGamesInRange } from "@/lib/gameApi";
 
@@ -535,15 +534,6 @@ const GamesPage = () => {
   const [rangeApplied, setRangeApplied] = useState(false);
   const [assigning, setAssigning] = useState(false);
 
-  const { data: subStatus } = useQuery<{
-    subscribed: boolean;
-    remainingFreeGames: number;
-    monetizationStarted: boolean;
-  }>({
-    queryKey: ["subscription", "status"],
-    queryFn: async () => (await api.get("/subscription/status")).data,
-    enabled: mounted && !!user,
-  });
 
   const finishedPageRef = useRef(0);
   const finishedLoadingRef = useRef(false);
@@ -981,11 +971,6 @@ const GamesPage = () => {
         </CreateGameButton>
       </Header>
 
-      {subStatus && subStatus.monetizationStarted && !subStatus.subscribed && subStatus.remainingFreeGames <= 3 && (
-        <span style={{ fontSize: "0.85rem", color: "#b45309", display: "block", padding: "0 1rem 1rem 1rem" }}>
-          무료 경기 생성 {subStatus.remainingFreeGames}회 남음
-        </span>
-      )}
 
       {!canManage && (
         <LoginBanner>
