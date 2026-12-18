@@ -11,7 +11,13 @@ describe('AdminService — 유료화 시작', () => {
     const manager = {
       query: jest.fn().mockResolvedValue(undefined),
       insert: jest.fn().mockResolvedValue(undefined),
+      find: jest.fn().mockResolvedValue([{ id: 1 }, { id: 2 }, { id: 3 }]),
       ...overrides.manager,
+    };
+    const subscriptionService = {
+      // 그룹 2는 이미 유료 구독이 있어 건너뛴다고 가정
+      grantComp: jest.fn(async (groupId: number) => groupId !== 2),
+      ...overrides.subscriptionService,
     };
     const dataSource = {
       transaction: jest.fn(
@@ -25,8 +31,9 @@ describe('AdminService — 유료화 시작', () => {
       {} as any, // payRepo
       dataSource as any,
       {} as any, // jwtService
+      subscriptionService as any,
     );
-    return { service, settingRepo, manager, dataSource };
+    return { service, settingRepo, manager, dataSource, subscriptionService };
   };
 
   test('시작 전 getMonetization은 started=false를 반환한다', async () => {
@@ -52,25 +59,48 @@ describe('AdminService — 유료화 시작', () => {
     });
   });
 
-  test('startMonetization은 트랜잭션 안에서 backfill 후 설정을 insert한다', async () => {
-    const { service, manager } = makeService();
+  test('startMonetization은 설정을 insert하고 삭제되지 않은 그룹에 90일 comp를 부여한다', async () => {
+    const { service, manager, subscriptionService } = makeService();
     const now = new Date('2026-07-15T09:00:00.000Z');
 
     const result = await service.startMonetization(now);
 
-    expect(result.startedAt).toBe('2026-07-15T09:00:00.000Z');
-    // backfill: GREATEST로 감소 방지 + 게임 수 서브쿼리
-    expect(manager.query).toHaveBeenCalledWith(
-      expect.stringContaining('GREATEST'),
-    );
-    // 삭제된(soft-delete) 게임은 backfill 카운트에서 제외되어야 한다
-    expect(manager.query).toHaveBeenCalledWith(
-      expect.stringContaining(`"game"."status" != 'DELETED'`),
-    );
+    expect(result).toEqual({
+      startedAt: '2026-07-15T09:00:00.000Z',
+      compGranted: 2,
+    });
     expect(manager.insert).toHaveBeenCalledWith(expect.anything(), {
       key: MONETIZATION_STARTED_KEY,
       value: '2026-07-15T09:00:00.000Z',
     });
+    expect(manager.find).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ where: { isDeleted: false } }),
+    );
+    // 같은 트랜잭션 manager로 부여한다 (중복 시작 시 함께 롤백)
+    expect(subscriptionService.grantComp).toHaveBeenCalledWith(
+      1,
+      90,
+      manager,
+      now,
+    );
+    expect(subscriptionService.grantComp).toHaveBeenCalledTimes(3);
+  });
+
+  test('startMonetization은 더 이상 freeGamesUsed backfill을 하지 않는다', async () => {
+    const { service, manager } = makeService();
+    await service.startMonetization(new Date());
+    expect(manager.query).not.toHaveBeenCalled();
+  });
+
+  test('중복 시작(23505)이면 comp를 부여하지 않고 409', async () => {
+    const { service, subscriptionService } = makeService({
+      manager: { insert: jest.fn().mockRejectedValue({ code: '23505' }) },
+    });
+    await expect(service.startMonetization(new Date())).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(subscriptionService.grantComp).not.toHaveBeenCalled();
   });
 
   test('이미 시작됐으면(중복 insert) 409를 던진다', async () => {
@@ -106,6 +136,7 @@ describe('AdminService — 현황/그룹 전환', () => {
       {} as any,
       dataSource as any,
       {} as any,
+      {} as any, // subscriptionService
     );
 
     const rows = await service.getGroups();
@@ -165,6 +196,7 @@ describe('AdminService — 현황/그룹 전환', () => {
       payRepo as any,
       {} as any,
       {} as any,
+      {} as any, // subscriptionService
     );
 
     const result = await service.getSubscriptionOverview();
@@ -194,6 +226,7 @@ describe('AdminService — 현황/그룹 전환', () => {
       {} as any,
       {} as any,
       jwtService as any,
+      {} as any, // subscriptionService
     );
 
     const result = await service.switchGroup(
@@ -219,6 +252,7 @@ describe('AdminService — 현황/그룹 전환', () => {
       {} as any,
       {} as any,
       {} as any,
+      {} as any, // subscriptionService
     );
     await expect(
       service.switchGroup({ userId: 1, email: 'a@b.c' }, 99),

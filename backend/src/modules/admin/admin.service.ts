@@ -12,6 +12,8 @@ import { Subscription } from 'src/entities/Subscription.entity';
 import { Payment } from 'src/entities/Payment.entity';
 import { MONETIZATION_STARTED_KEY } from './admin.constants';
 import { ACTIVE_STATUSES } from '../subscription/subscription.constants';
+import { SubscriptionService } from '../subscription/subscription.service';
+import { FOUNDING_COMP_DAYS } from '../plan/plan.constants';
 
 @Injectable()
 export class AdminService {
@@ -26,6 +28,7 @@ export class AdminService {
     private readonly payRepo: Repository<Payment>,
     private readonly dataSource: DataSource,
     private readonly jwtService: JwtService,
+    private readonly subscriptionService: SubscriptionService,
   ) {}
 
   async getMonetization(): Promise<{
@@ -38,21 +41,36 @@ export class AdminService {
     return { started: !!row, startedAt: row?.value ?? null };
   }
 
-  // 유료화 시작 (단방향). backfill과 설정 기록은 한 트랜잭션 —
-  // 설정 PK 중복(23505)이 동시/중복 클릭 방지선이다.
-  async startMonetization(now: Date): Promise<{ startedAt: string }> {
+  // 유료화 시작 (단방향). 설정 기록과 창립 그룹 무료 프로 부여는 한 트랜잭션 —
+  // 설정 PK 중복(23505)이 동시/중복 클릭 방지선이고, 그때 comp 부여도 함께 롤백된다.
+  // (2026-12 개편 전에는 freeGamesUsed를 기존 게임 수로 backfill해 10경기 넘은
+  //  활성 그룹이 즉시 잠겼다 — 경기 수 한도 자체를 없애며 제거.)
+  async startMonetization(
+    now: Date,
+  ): Promise<{ startedAt: string; compGranted: number }> {
     const startedAt = now.toISOString();
+    let compGranted = 0;
     try {
       await this.dataSource.transaction(async (manager) => {
-        // 각 그룹의 현재 게임 수를 무료 사용량으로 스냅샷.
-        // GREATEST로 기존 값을 절대 줄이지 않는다.
-        await manager.query(
-          'UPDATE "group" g SET "freeGamesUsed" = GREATEST(g."freeGamesUsed", (SELECT COUNT(*)::int FROM "game" WHERE "game"."groupId" = g.id AND "game"."status" != \'DELETED\'))',
-        );
         await manager.insert(AppSetting, {
           key: MONETIZATION_STARTED_KEY,
           value: startedAt,
         });
+        // 삭제되지 않은 기존 그룹 전원 (그룹 삭제는 isDeleted 플래그 방식).
+        // 이미 유효 구독이 있는 그룹은 grantComp가 건너뛴다.
+        const groups = await manager.find(Group, {
+          select: { id: true },
+          where: { isDeleted: false },
+        });
+        for (const group of groups) {
+          const granted = await this.subscriptionService.grantComp(
+            group.id,
+            FOUNDING_COMP_DAYS,
+            manager,
+            now,
+          );
+          if (granted) compGranted += 1;
+        }
       });
     } catch (error: any) {
       if (error?.code === '23505') {
@@ -60,7 +78,7 @@ export class AdminService {
       }
       throw error;
     }
-    return { startedAt };
+    return { startedAt, compGranted };
   }
 
   async getGroups(): Promise<
