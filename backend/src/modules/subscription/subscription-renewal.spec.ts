@@ -121,6 +121,18 @@ describe('SubscriptionService.renewDueSubscriptions', () => {
     expect(subRepo.update).toHaveBeenCalledWith(1, { status: 'canceled' });
   });
 
+  test('comp는 해지 예약이 풀려 있어도 결제 없이 canceled로 만든다', async () => {
+    const { service, subRepo, toss } = makeService({
+      ...baseSub,
+      kind: 'comp',
+      billingKey: null,
+      cancelAtPeriodEnd: false,
+    });
+    await service.renewDueSubscriptions(NOW);
+    expect(toss.requestBillingPayment).not.toHaveBeenCalled();
+    expect(subRepo.update).toHaveBeenCalledWith(1, { status: 'canceled' });
+  });
+
   test('결제 실패 + 유예 내면 past_due', async () => {
     const { service, subRepo } = makeService(
       { ...baseSub, currentPeriodEnd: new Date('2026-07-13T00:00:00Z') },

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   HttpException,
   HttpStatus,
@@ -7,7 +8,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, LessThanOrEqual, Repository } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  In,
+  LessThanOrEqual,
+  Repository,
+} from 'typeorm';
 import { randomUUID } from 'crypto';
 import { Subscription } from 'src/entities/Subscription.entity';
 import { Payment } from 'src/entities/Payment.entity';
@@ -100,9 +107,14 @@ export class SubscriptionService {
     userId: number,
     dto: BillingKeyRequestDto,
   ): Promise<{ status: 'active'; currentPeriodEnd: Date }> {
-    // 그룹당 유효 구독은 1개 — 중복/동시 호출 방지
+    // 그룹당 유효 유료 구독은 1개 — 중복/동시 호출 방지.
+    // 무료 프로(comp) 기간 중 결제는 허용한다 — 결제 성공 트랜잭션에서 comp를 종료하고 교체.
     const activeCount = await this.subRepo.count({
-      where: { group: { id: groupId }, status: In(ACTIVE_STATUSES) },
+      where: {
+        group: { id: groupId },
+        status: In(ACTIVE_STATUSES),
+        kind: 'paid',
+      },
     });
     if (activeCount > 0) {
       throw new ConflictException('이미 진행 중인 구독이 있습니다.');
@@ -171,6 +183,18 @@ export class SubscriptionService {
 
     try {
       await this.dataSource.transaction(async (manager) => {
+        // 무료 프로(comp)가 유효 구독 자리를 차지하고 있으면 먼저 종료해야
+        // 부분 유니크 인덱스(uq_active_subscription_per_group)에 걸리지 않는다.
+        // 결제 실패 시에는 이 트랜잭션에 들어오지 않으므로 comp가 그대로 유지된다.
+        // 남은 comp 기간은 반영하지 않는다 — 유료 첫 주기는 결제 시점부터.
+        await manager
+          .createQueryBuilder()
+          .update(Subscription)
+          .set({ status: 'canceled' as SubscriptionStatus })
+          .where('"groupId" = :groupId', { groupId })
+          .andWhere('kind = :kind', { kind: 'comp' })
+          .andWhere('status IN (:...statuses)', { statuses: ACTIVE_STATUSES })
+          .execute();
         const subscription = await manager.save(Subscription, {
           group: { id: groupId } as Group,
           billingCycle: dto.billingCycle,
@@ -179,6 +203,7 @@ export class SubscriptionService {
           currentPeriodEnd,
           cancelAtPeriodEnd: false,
           billingKey,
+          kind: 'paid',
         });
         await manager.save(Payment, {
           subscription,
@@ -258,8 +283,43 @@ export class SubscriptionService {
     if (!active) {
       throw new NotFoundException('재활성화할 구독이 없습니다.');
     }
+    // comp에는 billingKey가 없다. 해지 예약을 풀면 만료일에 갱신 크론이
+    // 빌링키 없이 결제를 시도하므로 막는다.
+    if (active.kind === 'comp') {
+      throw new BadRequestException(
+        '무료 프로 기간은 재활성화할 수 없습니다. 구독을 시작해 주세요.',
+      );
+    }
     await this.subRepo.update(active.id, { cancelAtPeriodEnd: false });
     return { cancelAtPeriodEnd: false };
+  }
+
+  // 결제 없는 무료 프로(comp)를 부여한다. 이미 유효 구독(유료·comp 무관)이
+  // 있으면 아무것도 하지 않는다(에러 아님). 부여했으면 true.
+  // manager를 넘기면 호출자의 트랜잭션 안에서 실행된다.
+  async grantComp(
+    groupId: number,
+    days: number,
+    manager: EntityManager = this.dataSource.manager,
+    now: Date = new Date(),
+  ): Promise<boolean> {
+    const repo = manager.getRepository(Subscription);
+    const existing = await repo.count({
+      where: { group: { id: groupId }, status: In(ACTIVE_STATUSES) },
+    });
+    if (existing > 0) return false;
+    const currentPeriodEnd = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+    await repo.save({
+      group: { id: groupId } as Group,
+      kind: 'comp',
+      billingCycle: 'monthly',
+      status: 'active' as SubscriptionStatus,
+      currentPeriodStart: now,
+      currentPeriodEnd,
+      cancelAtPeriodEnd: true,
+      billingKey: null as unknown as string,
+    });
+    return true;
   }
 
   // 그룹 삭제 시 호출 — 유효 구독을 즉시 종료하고 자동결제를 중단한다.
@@ -305,8 +365,10 @@ export class SubscriptionService {
 
     for (const sub of due) {
       try {
-        // 해지 예약된 구독은 기간 만료 시 결제 없이 종료
-        if (sub.cancelAtPeriodEnd) {
+        // 해지 예약된 구독은 기간 만료 시 결제 없이 종료.
+        // comp(무료 프로)는 빌링키가 없으므로 해지 예약 여부와 무관하게 결제하지 않는다
+        // (resume 차단이 뚫리거나 데이터가 수동 수정된 경우의 이중 방어).
+        if (sub.cancelAtPeriodEnd || sub.kind === 'comp') {
           await this.subRepo.update(sub.id, { status: 'canceled' });
           continue;
         }

@@ -1,5 +1,7 @@
 export type BillingCycle = 'monthly' | 'yearly';
 
+export type SubscriptionKind = 'paid' | 'comp';
+
 export type SubscriptionStatus = 'active' | 'past_due' | 'canceled' | 'expired';
 
 // 프리미엄이 유지되는(무제한 통과) 상태
