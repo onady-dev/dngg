@@ -21,7 +21,11 @@ export default function ContributionCard({ playerId, playerName, contribution }:
     );
   }
 
+  // 레이더(무료)와 OVR·순위(프로)를 따로 판정한다. 무료 플랜 응답은 ovr·rank가 null이다.
+  const hasRadar =
+    contribution.hasData && contribution.axes.some((a) => a.score !== null);
   const ranked = contribution.ovr !== null && contribution.rank !== null;
+  const locked = !!contribution.locked;
 
   return (
     <S.Card>
@@ -31,7 +35,9 @@ export default function ContributionCard({ playerId, playerName, contribution }:
           <S.IndexRank>
             {ranked
               ? `그룹 ${contribution.poolSize}명 중 ${contribution.rank}위`
-              : contribution.hasData
+              : locked && contribution.hasData
+                ? `최근 ${contribution.windowDays ?? 30}일 기준 · 그룹 순위는 PRO`
+                : contribution.hasData
                 ? "비교할 선수가 더 필요해요"
                 : "완료된 경기 기록이 없어요"}
           </S.IndexRank>
@@ -44,7 +50,7 @@ export default function ContributionCard({ playerId, playerName, contribution }:
         )}
       </S.IndexHead>
 
-      {ranked && (
+      {(ranked || (locked && hasRadar)) && (
         <>
           <ContributionRadar axes={contribution.axes} />
           <S.Legend>

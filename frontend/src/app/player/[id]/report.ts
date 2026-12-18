@@ -50,6 +50,10 @@ export function buildSummary(
   if (!impact?.hasData) {
     return "아직 완료된 경기가 없어요. 경기를 마치면 리포트가 채워집니다.";
   }
+  // 무료 플랜 응답은 접전·마진·케미 등 누적 수치가 null이다.
+  if (impact.locked) {
+    return `최근 ${impact.windowDays ?? 30}일 동안 ${impact.finishedGames}경기를 뛰었어요. 시즌 성적표와 케미 랭킹은 프로에서 볼 수 있어요.`;
+  }
   const parts: string[] = [];
   const closeMargin = contribution?.closeMargin ?? 5;
   if (impact.clutch.games > 0) {

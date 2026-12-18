@@ -294,6 +294,11 @@ export default function PlayerDetail({ params }: PlayerDetailProps) {
               canManage={canManage}
               onChange={handleSeasonChange}
               onSeasonsChanged={refreshSeasons}
+              lockedWindowDays={
+                contribution?.locked || teamImpact?.locked
+                  ? (contribution?.windowDays ?? teamImpact?.windowDays ?? 30)
+                  : null
+              }
             />
           )}
           <PlayerSwitcher

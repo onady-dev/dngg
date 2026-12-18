@@ -14,6 +14,12 @@ import ChemistryCard from "./ChemistryCard";
 import RecentGamesCard from "./RecentGamesCard";
 import { buildHeadline, buildSummary, recordText } from "./report";
 import * as S from "./styles/ReportStyles";
+import ProLock from "@/app/components/ProLock";
+import {
+  SAMPLE_CONTRIBUTION,
+  SAMPLE_TEAMMATES,
+  SAMPLE_TEAM_IMPACT,
+} from "@/lib/planSamples";
 
 interface PlayerDetailClientProps {
   player: Player;
@@ -38,7 +44,9 @@ export default function PlayerDetailClient({
       : null,
     player.position || null,
     teamImpact?.hasData
-      ? `${teamImpact.finishedGames}경기 ${recordText(teamImpact.record)}`
+      ? teamImpact.locked
+        ? `최근 ${teamImpact.windowDays ?? 30}일 ${teamImpact.finishedGames}경기`
+        : `${teamImpact.finishedGames}경기 ${recordText(teamImpact.record)}`
       : `${gameRecords.length}경기`,
   ]
     .filter(Boolean)
@@ -62,11 +70,33 @@ export default function PlayerDetailClient({
           contribution={contribution}
         />
 
-        {teamImpact?.hasData && (
+        {teamImpact?.hasData && !teamImpact.locked && (
           <>
             <SeasonReportCard impact={teamImpact} contribution={contribution} />
             <TeamShareCard impact={teamImpact} playerName={player.name} />
             <ChemistryCard mates={teamImpact.bestTeammates} />
+          </>
+        )}
+
+        {/* 무료 플랜: 팀 내 비중 공유 카드는 그대로, 시즌 성적표·케미는 샘플 블러로 잠근다 */}
+        {teamImpact?.hasData && teamImpact.locked && (
+          <>
+            <ProLock
+              placement="player_season_report"
+              message="시즌 성적표는 프로에서 볼 수 있어요"
+            >
+              <SeasonReportCard
+                impact={SAMPLE_TEAM_IMPACT}
+                contribution={SAMPLE_CONTRIBUTION}
+              />
+            </ProLock>
+            <TeamShareCard impact={teamImpact} playerName={player.name} />
+            <ProLock
+              placement="player_chemistry"
+              message="케미 랭킹은 프로에서 볼 수 있어요"
+            >
+              <ChemistryCard mates={SAMPLE_TEAMMATES} />
+            </ProLock>
           </>
         )}
 

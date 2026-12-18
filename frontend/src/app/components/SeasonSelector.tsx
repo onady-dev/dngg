@@ -16,6 +16,9 @@ interface Props {
   onSeasonsChanged: () => void;
   // 선수 리포트 상단 바처럼 다른 컨트롤과 한 줄에 놓을 때 쓰는 44px 높이 변형
   compact?: boolean;
+  // 무료 플랜: 서버가 시즌 선택을 무시하고 최근 N일만 집계한다. 값이 있으면 선택기 대신
+  // "최근 N일" 표시를 보여준다(시즌 생성·관리는 무료라 관리 버튼은 남긴다).
+  lockedWindowDays?: number | null;
 }
 
 export default function SeasonSelector({
@@ -27,8 +30,38 @@ export default function SeasonSelector({
   onChange,
   onSeasonsChanged,
   compact = false,
+  lockedWindowDays = null,
 }: Props) {
   const [isManageOpen, setIsManageOpen] = useState(false);
+
+  // 무료 플랜은 시즌이 없어도 집계 범위(최근 N일)를 알려준다.
+  if (lockedWindowDays) {
+    return (
+      <>
+        <Bar $compact={compact}>
+          <WindowLabel
+            $compact={compact}
+            title="지난 기록과 시즌별 기록은 프로에서 볼 수 있어요"
+          >
+            최근 {lockedWindowDays}일 <ProTag>PRO 시즌별</ProTag>
+          </WindowLabel>
+          {canManage && (
+            <ManageButton $compact={compact} onClick={() => setIsManageOpen(true)}>
+              {compact ? "관리" : "시즌 관리"}
+            </ManageButton>
+          )}
+        </Bar>
+        <SeasonManageModal
+          isOpen={isManageOpen}
+          groupId={groupId}
+          seasons={seasons}
+          currentSeasonId={currentSeasonId}
+          onClose={() => setIsManageOpen(false)}
+          onChanged={onSeasonsChanged}
+        />
+      </>
+    );
+  }
 
   // 시즌이 없는 그룹에서는 선택기를 숨긴다.
   // 단 그룹장에게는 만들 진입점을 남긴다 — 없으면 시즌을 만들 방법이 없다.
@@ -125,4 +158,28 @@ const ManageButton = styled.button<{ $compact?: boolean }>`
   cursor: pointer;
   white-space: nowrap;
   ${({ $compact }) => $compact && `padding: 0 10px; ${compactControl}`}
+`;
+
+const WindowLabel = styled.span<{ $compact: boolean }>`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: ${({ $compact }) => ($compact ? "44px" : "36px")};
+  padding: 0 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
+  white-space: nowrap;
+`;
+
+const ProTag = styled.span`
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
 `;

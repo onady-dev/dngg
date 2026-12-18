@@ -105,6 +105,11 @@ export interface PlayerTeamImpact {
   bestTeammates: TeammateChemistry[];
   // 완료 경기별 결과(최신순). 구버전 백엔드 응답에는 없을 수 있다.
   games?: GameSummary[];
+  // 무료 플랜 응답: 최근 기간만 집계했고, 공유 카드(contributions)·최근 경기(games) 외의
+  // 누적 수치 필드는 null, bestTeammates는 빈 배열이다. locked면 누적 수치 카드를 그리지 말 것.
+  locked?: boolean;
+  // 무료 플랜이 집계한 최근 기간(일). locked일 때만 있다.
+  windowDays?: number;
 }
 
 export interface GameSummary {
@@ -145,4 +150,7 @@ export interface PlayerContribution {
   attendance: { played: number; total: number };
   closeMargin: number;
   axes: ContributionAxis[];
+  // 무료 플랜 응답: ovr·rank·attendance·axes[].raw가 null이다(레이더 점수는 남는다).
+  locked?: boolean;
+  windowDays?: number;
 }
