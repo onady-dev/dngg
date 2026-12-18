@@ -5,12 +5,15 @@ import { Log } from 'src/entities/Log.entity';
 import { InGamePlayer } from 'src/entities/InGamePlayer.entity';
 import { RankingAggRow } from 'src/modules/log/rankings.types';
 import { MatchParticipant, MatchTeamScore } from 'src/common/match-points';
+import { applySince } from 'src/common/since-filter';
 
 // 승점 집계 범위. gameIds를 주면 해당 경기로 좁힌다(daily).
 export interface MatchFilter {
   groupId: number;
   seasonId?: number | null;
   gameIds?: number[];
+  // 무료 플랜 조회 하한 (game.date >= since)
+  since?: string | null;
 }
 
 @Injectable()
@@ -28,6 +31,7 @@ export class RankingsRepository {
   async aggregateRankings(
     groupId: number,
     seasonId?: number | null,
+    since?: string | null,
   ): Promise<RankingAggRow[]> {
     const query = this.logRepository
       .createQueryBuilder('log')
@@ -53,6 +57,8 @@ export class RankingsRepository {
         seasonId: Number(seasonId),
       });
     }
+
+    applySince(query, since);
 
     const rows = await query
       .groupBy('log.playerId')
@@ -80,6 +86,7 @@ export class RankingsRepository {
   async aggregateLoggedGamesPlayed(
     groupId: number,
     seasonId?: number | null,
+    since?: string | null,
   ): Promise<{ playerId: number; gamesPlayed: number }[]> {
     const query = this.logRepository
       .createQueryBuilder('log')
@@ -94,6 +101,8 @@ export class RankingsRepository {
         seasonId: Number(seasonId),
       });
     }
+
+    applySince(query, since);
 
     const rows = await query.groupBy('log.playerId').getRawMany();
     return rows.map((row) => ({
@@ -163,7 +172,7 @@ export class RankingsRepository {
 
   private applyMatchFilter(
     query: SelectQueryBuilder<Log>,
-    { groupId, seasonId, gameIds }: MatchFilter,
+    { groupId, seasonId, gameIds, since }: MatchFilter,
   ) {
     query
       .where('log.groupId = :groupId', { groupId: Number(groupId) })
@@ -176,5 +185,6 @@ export class RankingsRepository {
     if (gameIds) {
       query.andWhere('log.gameId IN (:...gameIds)', { gameIds });
     }
+    applySince(query, since);
   }
 }

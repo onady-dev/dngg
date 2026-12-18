@@ -1,6 +1,14 @@
 import { InjectRepository } from '@nestjs/typeorm';
 import { Log } from 'src/entities/Log.entity';
-import { In, QueryRunner, Repository, Raw, Not } from 'typeorm';
+import { applySince } from 'src/common/since-filter';
+import {
+  In,
+  MoreThanOrEqual,
+  QueryRunner,
+  Repository,
+  Raw,
+  Not,
+} from 'typeorm';
 
 export class LogRepository extends Repository<Log> {
   constructor(
@@ -35,10 +43,17 @@ export class LogRepository extends Repository<Log> {
     });
   }
 
-  async findByGroupId(groupId: number): Promise<Log[] | null> {
+  // since(무료 플랜 하한)가 있으면 경기 날짜 기준으로 자른다.
+  async findByGroupId(
+    groupId: number,
+    since?: string | null,
+  ): Promise<Log[] | null> {
     return this.logRepository.find({
       where: {
         groupId,
+        ...(since
+          ? { game: { date: MoreThanOrEqual(since as unknown as Date) } }
+          : {}),
       },
       relations: ['logitem', 'player'],
       withDeleted: true,
@@ -74,10 +89,13 @@ export class LogRepository extends Repository<Log> {
     });
   }
 
-  async findDailyDates(groupId: number): Promise<string[]> {
+  async findDailyDates(
+    groupId: number,
+    since?: string | null,
+  ): Promise<string[]> {
     // 로그가 실제 존재하는 날짜만, findByDaily와 같은 CAST 기준으로 뽑는다.
     // 삭제된 게임의 로그는 제외한다.
-    const rows: { date: string }[] = await this.logRepository
+    const query = this.logRepository
       .createQueryBuilder('log')
       .innerJoin('log.game', 'game')
       .select(
@@ -85,7 +103,10 @@ export class LogRepository extends Repository<Log> {
         'date',
       )
       .where('log.groupId = :groupId', { groupId: Number(groupId) })
-      .andWhere(`game.status != 'DELETED'`)
+      .andWhere(`game.status != 'DELETED'`);
+    // 무료 플랜 하한: 목록과 같은 CAST 기준으로 자른다.
+    applySince(query, since, 'CAST(log."createdAt" AS DATE)');
+    const rows: { date: string }[] = await query
       .orderBy('date', 'DESC')
       .getRawMany();
     return rows.map((row) => row.date);
@@ -100,13 +121,18 @@ export class LogRepository extends Repository<Log> {
   }
 
   // seasonId가 없으면 전체(시즌 미지정 경기 포함).
+  // since(무료 플랜 하한)가 있으면 경기 날짜 기준으로 자른다.
   async findByPlayerId(
     playerId: number,
     seasonId?: number | null,
+    since?: string | null,
   ): Promise<Log[] | null> {
     const gameWhere: Record<string, unknown> = { status: 'FINISHED' };
     if (seasonId !== undefined && seasonId !== null) {
       gameWhere.seasonId = Number(seasonId);
+    }
+    if (since) {
+      gameWhere.date = MoreThanOrEqual(since);
     }
     return this.logRepository.find({
       where: { playerId, game: gameWhere },
