@@ -5,10 +5,22 @@ const GROUP_ID = 1;
 const USER_ID = 7;
 
 // dataSource.transaction(cb) 를 즉시 실행하는 가짜 manager로 감싼다.
+const makeQb = () => {
+  const qb: any = {};
+  for (const m of ['update', 'set', 'where', 'andWhere']) {
+    qb[m] = jest.fn().mockReturnValue(qb);
+  }
+  qb.execute = jest.fn().mockResolvedValue({ affected: 0 });
+  return qb;
+};
+
 const makeDataSource = (managerOverrides: any = {}) => {
+  const qb = makeQb();
   const manager = {
     save: jest.fn(async (_entity: any, obj: any) => ({ id: 99, ...obj })),
     update: jest.fn(async () => ({ affected: 1 })),
+    createQueryBuilder: jest.fn().mockReturnValue(qb),
+    qb,
     ...managerOverrides,
   };
   return {
@@ -186,6 +198,107 @@ describe('SubscriptionService.subscribe', () => {
   });
 });
 
+describe('SubscriptionService.subscribe — 무료 프로(comp) 교체', () => {
+  test('유효 유료 구독만 중복으로 본다 (comp는 결제를 막지 않는다)', async () => {
+    const { service, subRepo } = makeService({});
+    await service.subscribe(GROUP_ID, USER_ID, {
+      authKey: 'a',
+      billingCycle: 'monthly',
+    });
+    expect(subRepo.count).toHaveBeenCalledWith({
+      where: expect.objectContaining({ kind: 'paid' }),
+    });
+  });
+
+  test('결제 성공 트랜잭션에서 comp를 먼저 종료한 뒤 paid 구독을 만든다', async () => {
+    const dataSource = makeDataSource();
+    const { service } = makeService({ dataSource });
+    await service.subscribe(GROUP_ID, USER_ID, {
+      authKey: 'a',
+      billingCycle: 'yearly',
+    });
+    const { manager } = dataSource;
+    expect(manager.qb.set).toHaveBeenCalledWith({ status: 'canceled' });
+    expect(manager.qb.andWhere).toHaveBeenCalledWith('kind = :kind', {
+      kind: 'comp',
+    });
+    const cancelOrder = manager.qb.execute.mock.invocationCallOrder[0];
+    const saveOrder = manager.save.mock.invocationCallOrder[0];
+    expect(cancelOrder).toBeLessThan(saveOrder);
+    expect(manager.save.mock.calls[0][1]).toEqual(
+      expect.objectContaining({ kind: 'paid', billingKey: 'bk_1' }),
+    );
+  });
+
+  test('결제 실패 시 comp를 건드리지 않는다', async () => {
+    const toss = {
+      issueBillingKey: jest.fn().mockResolvedValue({ billingKey: 'bk_1' }),
+      requestBillingPayment: jest.fn().mockRejectedValue(new Error('거절')),
+    };
+    const dataSource = makeDataSource();
+    const { service } = makeService({ toss, dataSource });
+    await expect(
+      service.subscribe(GROUP_ID, USER_ID, {
+        authKey: 'a',
+        billingCycle: 'monthly',
+      }),
+    ).rejects.toThrow(HttpException);
+    expect(dataSource.manager.qb.execute).not.toHaveBeenCalled();
+  });
+});
+
+describe('SubscriptionService.grantComp', () => {
+  const makeGrant = (existing: number) => {
+    const repo = {
+      count: jest.fn().mockResolvedValue(existing),
+      save: jest.fn(async (o: any) => o),
+    };
+    const manager = { getRepository: jest.fn().mockReturnValue(repo) };
+    const service = new SubscriptionService(
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      { manager } as any,
+    );
+    return { service, repo, manager };
+  };
+
+  test('유효 구독이 없으면 결제 없는 comp를 해지 예약 상태로 만든다', async () => {
+    const { service, repo } = makeGrant(0);
+    const now = new Date('2027-01-01T00:00:00Z');
+    const granted = await service.grantComp(GROUP_ID, 90, undefined, now);
+    expect(granted).toBe(true);
+    const saved = repo.save.mock.calls[0][0];
+    expect(saved).toEqual(
+      expect.objectContaining({
+        kind: 'comp',
+        status: 'active',
+        cancelAtPeriodEnd: true,
+        billingKey: null,
+        currentPeriodStart: now,
+      }),
+    );
+    expect(saved.currentPeriodEnd.toISOString()).toBe(
+      '2027-04-01T00:00:00.000Z',
+    );
+  });
+
+  test('이미 유효 구독이 있으면 부여하지 않는다', async () => {
+    const { service, repo } = makeGrant(1);
+    expect(await service.grantComp(GROUP_ID, 30)).toBe(false);
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+
+  test('넘겨받은 트랜잭션 manager를 사용한다', async () => {
+    const { service } = makeGrant(0);
+    const repo = { count: jest.fn().mockResolvedValue(0), save: jest.fn() };
+    const txManager = { getRepository: jest.fn().mockReturnValue(repo) };
+    await service.grantComp(GROUP_ID, 30, txManager as any);
+    expect(repo.save).toHaveBeenCalled();
+  });
+});
+
 describe('SubscriptionService.cancel/resume', () => {
   const { NotFoundException } = require('@nestjs/common');
 
@@ -236,6 +349,14 @@ describe('SubscriptionService.cancel/resume', () => {
       cancelAtPeriodEnd: false,
     });
     expect(result.cancelAtPeriodEnd).toBe(false);
+  });
+
+  test('comp는 resume할 수 없다 (빌링키 없이 갱신 결제가 시도되는 것을 막는다)', async () => {
+    const { BadRequestException } = require('@nestjs/common');
+    const { service, subRepo, sub } = makeWithActive(true);
+    (sub as any).kind = 'comp';
+    await expect(service.resume(1)).rejects.toThrow(BadRequestException);
+    expect(subRepo.update).not.toHaveBeenCalled();
   });
 });
 

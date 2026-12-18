@@ -10,6 +10,7 @@ import {
 import { Group } from './Group.entity';
 import {
   BillingCycle,
+  SubscriptionKind,
   SubscriptionStatus,
 } from '../modules/subscription/subscription.constants';
 
@@ -43,6 +44,15 @@ export class Subscription {
 
   @Column('boolean', { default: false })
   cancelAtPeriodEnd: boolean;
+
+  // 'paid' = 토스 빌링 결제 구독, 'comp' = 결제 없는 무료 프로(창립 그룹·신규 체험).
+  // comp는 billingKey가 없고 cancelAtPeriodEnd=true라 만료 시 결제 없이 종료된다.
+  @Column('varchar', { default: 'paid' })
+  kind: SubscriptionKind;
+
+  // comp 만료 리마인드 메일 발송 시각 (중복 발송 방지)
+  @Column('timestamp', { nullable: true })
+  reminderSentAt: Date | null;
 
   // 토스 발급값 — 어떤 API 응답에도 포함 금지
   @Column('varchar', { nullable: true })
