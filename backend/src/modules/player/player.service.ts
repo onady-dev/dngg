@@ -18,6 +18,13 @@ import { computeTeamImpact } from './team-impact.util';
 import { PlayerTeamImpact } from './team-impact.types';
 import { computeContribution } from './contribution.util';
 import { PlayerContribution } from './contribution.types';
+import { GroupPlan, PlanService } from '../plan/plan.service';
+import {
+  LockedContribution,
+  LockedTeamImpact,
+  maskContribution,
+  maskTeamImpact,
+} from './plan-mask';
 
 @Injectable()
 export class PlayerService {
@@ -26,7 +33,22 @@ export class PlayerService {
     private readonly inGamePlayersRepository: InGamePlayersRepository,
     private readonly abilityRepository: AbilityRepository,
     private readonly teamImpactRepository: TeamImpactRepository,
+    // 선택 주입: 기존 단위 테스트는 4개 인자로 생성한다(없으면 pro 취급).
+    private readonly planService?: PlanService,
   ) {}
+
+  // 보는 대상(선수 소속 그룹)의 플랜. 무료면 시즌 선택을 무시하고 최근 기간만 본다.
+  private async scopeFor(
+    groupId: number,
+    seasonId?: number,
+  ): Promise<{ plan: GroupPlan; seasonId?: number; since: string | null }> {
+    const plan = this.planService
+      ? await this.planService.getGroupPlan(groupId)
+      : { tier: 'pro' as const, since: null, windowDays: 0 };
+    return plan.tier === 'free'
+      ? { plan, seasonId: undefined, since: plan.since }
+      : { plan, seasonId, since: null };
+  }
 
   async getPlayerByGroupId(groupId: number) {
     return this.playerRepository.findByGroupId(groupId);
@@ -80,9 +102,18 @@ export class PlayerService {
       throw new NotFoundException('선수를 찾을 수 없습니다.');
     }
     const groupId = player.groupId;
+    const scope = await this.scopeFor(groupId, seasonId);
     const [rows, gamesPlayed] = await Promise.all([
-      this.abilityRepository.aggregateGroupAbility(groupId, seasonId),
-      this.abilityRepository.aggregateGamesPlayed(groupId, seasonId),
+      this.abilityRepository.aggregateGroupAbility(
+        groupId,
+        scope.seasonId,
+        scope.since,
+      ),
+      this.abilityRepository.aggregateGamesPlayed(
+        groupId,
+        scope.seasonId,
+        scope.since,
+      ),
     ]);
     return computeAbility({ rows, gamesPlayed, targetPlayerId: id, groupId });
   }
@@ -90,15 +121,17 @@ export class PlayerService {
   async getPlayerTeamImpact(
     id: number,
     seasonId?: number,
-  ): Promise<PlayerTeamImpact> {
+  ): Promise<PlayerTeamImpact | LockedTeamImpact> {
     const player = await this.playerRepository.findById(id);
     if (!player) {
       throw new NotFoundException('선수를 찾을 수 없습니다.');
     }
     const groupId = player.groupId;
+    const scope = await this.scopeFor(groupId, seasonId);
     const games = await this.teamImpactRepository.findFinishedGames(
       id,
-      seasonId,
+      scope.seasonId,
+      scope.since,
     );
     const gameIds = games.map((g) => g.gameId);
     const [teamAgg, selfAgg, roster] = await Promise.all([
@@ -106,7 +139,7 @@ export class PlayerService {
       this.teamImpactRepository.aggregateSelfByItem(id, gameIds),
       this.teamImpactRepository.findTeammates(id, gameIds),
     ]);
-    return computeTeamImpact({
+    const result = computeTeamImpact({
       games,
       teamAgg,
       selfAgg,
@@ -114,30 +147,35 @@ export class PlayerService {
       targetPlayerId: id,
       groupId,
     });
+    return scope.plan.tier === 'free' ? maskTeamImpact(result) : result;
   }
 
   // 팀 공헌 지수: 승패·출석 기반 6축을 그룹 내 상대평가한다(종목 무관).
   async getPlayerContribution(
     id: number,
     seasonId?: number,
-  ): Promise<PlayerContribution> {
+  ): Promise<PlayerContribution | LockedContribution> {
     const player = await this.playerRepository.findById(id);
     if (!player) {
       throw new NotFoundException('선수를 찾을 수 없습니다.');
     }
     const groupId = player.groupId;
+    const scope = await this.scopeFor(groupId, seasonId);
     const participants =
       await this.teamImpactRepository.findGroupFinishedParticipants(
         groupId,
-        seasonId,
+        scope.seasonId,
+        scope.since,
       );
     const gameIds = [...new Set(participants.map((p) => p.gameId))];
-    const teamAgg = await this.teamImpactRepository.aggregateTeamByItem(gameIds);
-    return computeContribution({
+    const teamAgg =
+      await this.teamImpactRepository.aggregateTeamByItem(gameIds);
+    const result = computeContribution({
       participants,
       teamAgg,
       targetPlayerId: id,
       groupId,
     });
+    return scope.plan.tier === 'free' ? maskContribution(result) : result;
   }
 }

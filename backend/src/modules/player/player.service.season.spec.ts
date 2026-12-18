@@ -36,10 +36,12 @@ describe('PlayerService 시즌 필터', () => {
     expect(abilityRepository.aggregateGroupAbility).toHaveBeenCalledWith(
       GROUP_ID,
       SEASON_ID,
+      null,
     );
     expect(abilityRepository.aggregateGamesPlayed).toHaveBeenCalledWith(
       GROUP_ID,
       SEASON_ID,
+      null,
     );
   });
 
@@ -51,6 +53,7 @@ describe('PlayerService 시즌 필터', () => {
     expect(abilityRepository.aggregateGroupAbility).toHaveBeenCalledWith(
       GROUP_ID,
       undefined,
+      null,
     );
   });
 
@@ -62,6 +65,7 @@ describe('PlayerService 시즌 필터', () => {
     expect(teamImpactRepository.findFinishedGames).toHaveBeenCalledWith(
       PLAYER_ID,
       SEASON_ID,
+      null,
     );
   });
 });
