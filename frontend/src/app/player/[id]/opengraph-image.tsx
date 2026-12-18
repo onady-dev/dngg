@@ -55,16 +55,19 @@ export default async function Image({ params }: { params: { id: string } }) {
   ]);
   const name = player?.name ?? "선수";
 
-  const ranked =
+  // 레이더(무료)와 OVR·순위(프로)를 따로 판정한다. 무료 플랜 응답은 ovr·rank가 null이어도
+  // 레이더 점수는 남아 있으므로, 공유 카드(무료)에서 레이더가 사라지지 않게 한다.
+  const hasRadar =
     !!contribution?.hasData &&
-    contribution.ovr !== null &&
-    contribution.rank !== null &&
-    contribution.axes.length >= 3;
-  const axes = ranked ? contribution!.axes : [];
+    contribution.axes.length >= 3 &&
+    contribution.axes.some((a) => a.score !== null);
+  const ranked =
+    hasRadar && contribution!.ovr !== null && contribution!.rank !== null;
+  const axes = hasRadar ? contribution!.axes : [];
   const headline = buildHeadline(name, contribution, impact);
 
   const RADAR_BOX = 520;
-  const radar = ranked
+  const radar = hasRadar
     ? radarSvg(
         axes.map((a) => toShape(a.score)),
         RADAR_BOX,
@@ -73,7 +76,7 @@ export default async function Image({ params }: { params: { id: string } }) {
           : undefined,
       )
     : null;
-  const labels = ranked
+  const labels = hasRadar
     ? labelPositions(axes.length, RADAR_BOX).map((pos, i) => ({
         ...pos,
         label: axes[i].label,
@@ -111,7 +114,7 @@ export default async function Image({ params }: { params: { id: string } }) {
             >
               {name}
             </div>
-            {ranked ? (
+            {hasRadar ? (
               // next/og(satori)는 Fragment 자식을 세로로 쌓지 않아 명시적인 column div로 감싼다.
               <div style={{ display: "flex", flexDirection: "column" }}>
                 <div
@@ -126,27 +129,33 @@ export default async function Image({ params }: { params: { id: string } }) {
                 >
                   {headline.title}
                 </div>
-                <div style={{ display: "flex", alignItems: "center", marginTop: 28 }}>
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      backgroundColor: ACCENT,
-                      color: "white",
-                      borderRadius: 18,
-                      padding: "10px 22px",
-                    }}
-                  >
-                    <div style={{ display: "flex", fontSize: 20 }}>OVR</div>
-                    <div style={{ display: "flex", fontSize: 56, fontWeight: 700, lineHeight: 1 }}>
-                      {String(contribution!.ovr)}
+                {ranked ? (
+                  <div style={{ display: "flex", alignItems: "center", marginTop: 28 }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        backgroundColor: ACCENT,
+                        color: "white",
+                        borderRadius: 18,
+                        padding: "10px 22px",
+                      }}
+                    >
+                      <div style={{ display: "flex", fontSize: 20 }}>OVR</div>
+                      <div style={{ display: "flex", fontSize: 56, fontWeight: 700, lineHeight: 1 }}>
+                        {String(contribution!.ovr)}
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", fontSize: 28, color: MUTED, marginLeft: 22 }}>
+                      {`그룹 ${contribution!.poolSize}명 중 ${contribution!.rank}위`}
                     </div>
                   </div>
-                  <div style={{ display: "flex", fontSize: 28, color: MUTED, marginLeft: 22 }}>
-                    {`그룹 ${contribution!.poolSize}명 중 ${contribution!.rank}위`}
+                ) : (
+                  <div style={{ display: "flex", fontSize: 28, color: MUTED, marginTop: 28 }}>
+                    {`최근 ${contribution!.windowDays ?? 30}일 기록`}
                   </div>
-                </div>
+                )}
               </div>
             ) : (
               <div style={{ display: "flex", fontSize: 30, color: MUTED, marginTop: 20 }}>

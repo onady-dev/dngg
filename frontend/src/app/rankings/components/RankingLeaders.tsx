@@ -3,6 +3,8 @@
 import Link from "next/link";
 import styled from "styled-components";
 import { PlayerRanking } from "@/types/player";
+import ProLock from "@/app/components/ProLock";
+import { SAMPLE_RANKING } from "@/lib/planSamples";
 
 export interface RankingCategory {
   id: number;
@@ -16,6 +18,9 @@ interface Props {
   tab: "total" | "average";
   selectedId: number | null;
   onSelect: (id: number) => void;
+  // 무료 플랜 응답: 서버가 부문별 톱3 후보만 내려준다. 톱3 카드는 그대로 보이고
+  // 전체 순위표는 샘플 데이터 블러로 잠근다.
+  locked?: boolean;
 }
 
 const EFFICIENCY_NAME = "공헌도(EFF)";
@@ -28,7 +33,13 @@ const isNegative = (ranking: RankingCategory) =>
 export const leaderCategories = (rankings: RankingCategory[]) =>
   rankings.filter((ranking) => !isNegative(ranking));
 
-const RankingLeaders = ({ rankings, tab, selectedId, onSelect }: Props) => {
+const RankingLeaders = ({
+  rankings,
+  tab,
+  selectedId,
+  onSelect,
+  locked = false,
+}: Props) => {
   const categories = leaderCategories(rankings);
   if (categories.length === 0) return null;
 
@@ -52,39 +63,15 @@ const RankingLeaders = ({ rankings, tab, selectedId, onSelect }: Props) => {
   const sortPlayers = (category: RankingCategory) =>
     [...category.players].sort((a, b) => valueOf(b) - valueOf(a));
 
-  const ranking = sortPlayers(selected);
+  // 잠금 상태의 순위표는 실제 값이 아니라 샘플로 그린다(응답에 전체 순위가 없다).
+  const listCategory = locked
+    ? { ...SAMPLE_RANKING, name: selected.name }
+    : selected;
+  const ranking = sortPlayers(listCategory);
   const max = ranking.length > 0 ? valueOf(ranking[0]) : 0;
 
-  return (
-    <Section aria-labelledby="ranking-leaders-title">
-      <Title id="ranking-leaders-title">부문별 톱3</Title>
-      <Grid>
-        {categories.map((category) => {
-          const top = sortPlayers(category)
-            .filter((player) => valueOf(player) > 0)
-            .slice(0, 3);
-          const active = category.id === selected.id;
-          return (
-            <Category
-              key={category.id}
-              type="button"
-              $active={active}
-              aria-pressed={active}
-              onClick={() => onSelect(category.id)}
-            >
-              <CategoryLabel $active={active}>{category.name}</CategoryLabel>
-              {top.length === 0 && <Leader>기록 없음</Leader>}
-              {top.map((player, i) => (
-                <Leader key={player.playerId} $first={i === 0}>
-                  <Ellipsis>{player.playerName}</Ellipsis>
-                  <span>{format(category, valueOf(player))}</span>
-                </Leader>
-              ))}
-            </Category>
-          );
-        })}
-      </Grid>
-
+  const fullList = (
+    <>
       <Subtitle aria-live="polite">{selected.name} 전체 순위</Subtitle>
       <List>
         <ListHead aria-hidden="true">
@@ -118,13 +105,56 @@ const RankingLeaders = ({ rankings, tab, selectedId, onSelect }: Props) => {
                   <Track aria-hidden="true">
                     <Bar $best={rank === 1} style={{ width: `${percent}%` }} />
                   </Track>
-                  <Value>{format(selected, value)}</Value>
+                  <Value>{format(listCategory, value)}</Value>
                 </Row>
               </li>
             );
           })}
         </ol>
       </List>
+    </>
+  );
+
+  return (
+    <Section aria-labelledby="ranking-leaders-title">
+      <Title id="ranking-leaders-title">부문별 톱3</Title>
+      <Grid>
+        {categories.map((category) => {
+          const top = sortPlayers(category)
+            .filter((player) => valueOf(player) > 0)
+            .slice(0, 3);
+          const active = category.id === selected.id;
+          return (
+            <Category
+              key={category.id}
+              type="button"
+              $active={active}
+              aria-pressed={active}
+              onClick={() => onSelect(category.id)}
+            >
+              <CategoryLabel $active={active}>{category.name}</CategoryLabel>
+              {top.length === 0 && <Leader>기록 없음</Leader>}
+              {top.map((player, i) => (
+                <Leader key={player.playerId} $first={i === 0}>
+                  <Ellipsis>{player.playerName}</Ellipsis>
+                  <span>{format(category, valueOf(player))}</span>
+                </Leader>
+              ))}
+            </Category>
+          );
+        })}
+      </Grid>
+
+      {locked ? (
+        <ProLock
+          placement="rankings_table"
+          message="전체 순위는 프로에서 볼 수 있어요"
+        >
+          {fullList}
+        </ProLock>
+      ) : (
+        fullList
+      )}
       <Hint>
         카드를 누르면 해당 부문 전체 순위를 볼 수 있습니다. 선수 이름을 누르면
         상세 기록으로 이동합니다.

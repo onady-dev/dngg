@@ -27,6 +27,9 @@ export default function Rankings() {
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
   const [selectedTab, setSelectedTab] = useState<"total" | "average">("total");
   const [rankings, setRankings] = useState<RankingCategory[]>([]);
+  // 무료 플랜 응답이면 최근 N일(windowDays)만 집계됐고 전체 순위표가 잠긴다.
+  // 판정은 보는 대상 그룹 기준이라 내 구독 상태가 아니라 응답의 locked를 쓴다.
+  const [lockedWindowDays, setLockedWindowDays] = useState<number | null>(null);
   const [seasons, setSeasons] = useState<Season[]>([]);
   const [currentSeasonId, setCurrentSeasonId] = useState<number | null>(null);
   const [selection, setSelection] = useState<SeasonSelection>("all");
@@ -111,6 +114,9 @@ export default function Rankings() {
         );
         if (stale) return;
         setRankings(response.data.rankings ?? []);
+        setLockedWindowDays(
+          response.data.locked ? (response.data.windowDays ?? 30) : null,
+        );
       } catch (err) {
         if (stale) return;
         console.error("랭킹 데이터를 불러오는데 실패했습니다:", err);
@@ -152,6 +158,7 @@ export default function Rankings() {
               canManage={canManage}
               onChange={handleSeasonChange}
               onSeasonsChanged={loadSeasons}
+              lockedWindowDays={lockedWindowDays}
             />
           </S.SeasonSlot>
         )}
@@ -189,6 +196,7 @@ export default function Rankings() {
           tab={selectedTab}
           selectedId={selectedCategory}
           onSelect={setSelectedCategory}
+          locked={lockedWindowDays !== null}
         />
       )}
     </S.Container>
