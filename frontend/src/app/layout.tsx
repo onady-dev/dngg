@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import StyledComponentsRegistry from "./registry";
 import Header from "./components/Header";
+import CompBanner from "./components/CompBanner";
 import GlobalStyles from "./styles/GlobalStyles";
 import InstallPrompt from "./components/InstallPrompt";
 import { ToastProvider } from "./components/ui/Toast";
@@ -101,6 +102,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   <GroupRouteGuard>{children}</GroupRouteGuard>
                 </main>
                 <InstallPrompt />
+                <CompBanner />
               </ConfirmProvider>
             </ToastProvider>
           </StyledComponentsRegistry>
