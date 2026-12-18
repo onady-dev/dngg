@@ -185,3 +185,36 @@ export function computeRankings(input: ComputeInput): RankingsResponse {
     ],
   };
 }
+
+// 무료 플랜용: 각 부문에서 "톱3 카드"에 보일 수 있는 선수만 남긴다.
+// 프론트 RankingLeaders는 탭(합계/게임당)마다 값 내림차순 안정 정렬 후 0 초과 상위 3명을
+// 보여주므로, 두 기준 각각의 상위 3명(0 초과)의 합집합을 원래 순서대로 남기면 카드는
+// 전체 응답과 똑같이 보이고, 전체 순위표의 나머지 선수는 응답에서 빠진다.
+// 리더 선정 규칙을 서버에 복제하지 않기 위한 방식이다.
+export const FREE_LEADERS_PER_CATEGORY = 3;
+
+export function trimToLeaders(
+  rankings: RankingItem[],
+  topN = FREE_LEADERS_PER_CATEGORY,
+): RankingItem[] {
+  const topIds = (
+    players: RankingPlayer[],
+    valueOf: (p: RankingPlayer) => number,
+  ) =>
+    [...players]
+      .sort((a, b) => valueOf(b) - valueOf(a))
+      .filter((p) => valueOf(p) > 0)
+      .slice(0, topN)
+      .map((p) => p.playerId);
+
+  return rankings.map((item) => {
+    const keep = new Set([
+      ...topIds(item.players, (p) => p.totalCount ?? 0),
+      ...topIds(item.players, (p) => p.avgPerGame ?? 0),
+    ]);
+    return {
+      ...item,
+      players: item.players.filter((p) => keep.has(p.playerId)),
+    };
+  });
+}

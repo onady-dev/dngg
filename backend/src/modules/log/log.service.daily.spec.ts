@@ -166,7 +166,8 @@ describe('LogService.getDailyDates', () => {
 
     const result = await service.getDailyDates(5);
 
-    expect(logRepository.findDailyDates).toHaveBeenCalledWith(5);
+    // planService 미주입(pro 취급) → 하한 없음
+    expect(logRepository.findDailyDates).toHaveBeenCalledWith(5, null);
     expect(result).toEqual(['2026-07-18', '2026-07-15']);
   });
 });
