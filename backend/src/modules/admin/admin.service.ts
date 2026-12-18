@@ -81,6 +81,31 @@ export class AdminService {
     return { startedAt, compGranted };
   }
 
+  async grantComp(
+    groupId: number,
+    days: number | null,
+    adminUserId: number,
+    note: string | null,
+  ): Promise<{ currentPeriodEnd: Date }> {
+    const group = await this.groupRepo.findOne({
+      where: { id: groupId, isDeleted: false },
+    });
+    if (!group) {
+      throw new NotFoundException('그룹을 찾을 수 없습니다.');
+    }
+    return this.subscriptionService.adminGrantComp(
+      groupId,
+      days,
+      adminUserId,
+      note,
+    );
+  }
+
+  async revokeComp(groupId: number): Promise<{ revoked: true }> {
+    await this.subscriptionService.adminRevokeComp(groupId);
+    return { revoked: true };
+  }
+
   async getGroups(): Promise<
     {
       id: number;
@@ -90,6 +115,9 @@ export class AdminService {
       subscriptionStatus: string;
       // 'paid' | 'comp'(무료 프로) | null(구독 없음)
       subscriptionKind: string | null;
+      subscriptionPeriodEnd: Date | null;
+      // 관리자 부여 comp의 사유
+      compNote: string | null;
     }[]
   > {
     const groups = await this.groupRepo.find({
@@ -117,6 +145,8 @@ export class AdminService {
       freeGamesUsed: group.freeGamesUsed,
       subscriptionStatus: subMap.get(group.id)?.status ?? 'none',
       subscriptionKind: subMap.get(group.id)?.kind ?? null,
+      subscriptionPeriodEnd: subMap.get(group.id)?.currentPeriodEnd ?? null,
+      compNote: subMap.get(group.id)?.note ?? null,
     }));
   }
 
@@ -132,13 +162,12 @@ export class AdminService {
       failReason: string | null;
     }[];
   }> {
-    const statusCounts: { status: string; count: number }[] =
-      await this.subRepo
-        .createQueryBuilder('sub')
-        .select('sub.status', 'status')
-        .addSelect('COUNT(*)::int', 'count')
-        .groupBy('sub.status')
-        .getRawMany();
+    const statusCounts: { status: string; count: number }[] = await this.subRepo
+      .createQueryBuilder('sub')
+      .select('sub.status', 'status')
+      .addSelect('COUNT(*)::int', 'count')
+      .groupBy('sub.status')
+      .getRawMany();
     const payments = await this.payRepo.find({
       order: { id: 'DESC' },
       take: 20,
