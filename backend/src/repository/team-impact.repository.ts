@@ -10,6 +10,7 @@ import {
   RosterRow,
 } from 'src/modules/player/team-impact.types';
 import { GroupParticipantRow } from 'src/modules/player/contribution.types';
+import { applySince } from 'src/common/since-filter';
 
 @Injectable()
 export class TeamImpactRepository {
@@ -23,6 +24,7 @@ export class TeamImpactRepository {
   async findFinishedGames(
     playerId: number,
     seasonId?: number | null,
+    since?: string | null,
   ): Promise<GameRow[]> {
     const query = this.logRepository.manager
       .createQueryBuilder(InGamePlayer, 'igp')
@@ -44,6 +46,8 @@ export class TeamImpactRepository {
       });
     }
 
+    applySince(query, since);
+
     const rows = await query.getRawMany();
     return rows.map((r) => ({
       gameId: Number(r.gameId),
@@ -58,6 +62,7 @@ export class TeamImpactRepository {
   async findGroupFinishedParticipants(
     groupId: number,
     seasonId?: number | null,
+    since?: string | null,
   ): Promise<GroupParticipantRow[]> {
     const query = this.logRepository.manager
       .createQueryBuilder(InGamePlayer, 'igp')
@@ -78,6 +83,8 @@ export class TeamImpactRepository {
         seasonId: Number(seasonId),
       });
     }
+
+    applySince(query, since);
 
     const rows = await query.getRawMany();
     return rows.map((r) => ({

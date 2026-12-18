@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { Log } from 'src/entities/Log.entity';
 import { InGamePlayer } from 'src/entities/InGamePlayer.entity';
 import { AbilityRow, GamesPlayed } from 'src/modules/player/ability.types';
+import { applySince } from 'src/common/since-filter';
 
 @Injectable()
 export class AbilityRepository {
@@ -17,6 +18,7 @@ export class AbilityRepository {
   async aggregateGroupAbility(
     groupId: number,
     seasonId?: number | null,
+    since?: string | null,
   ): Promise<AbilityRow[]> {
     const query = this.logRepository
       .createQueryBuilder('log')
@@ -37,6 +39,8 @@ export class AbilityRepository {
       });
     }
 
+    applySince(query, since);
+
     const rows = await query
       .groupBy('log.playerId')
       .addGroupBy('logitem.name')
@@ -55,6 +59,7 @@ export class AbilityRepository {
   async aggregateGamesPlayed(
     groupId: number,
     seasonId?: number | null,
+    since?: string | null,
   ): Promise<GamesPlayed[]> {
     const query = this.logRepository.manager
       .createQueryBuilder(InGamePlayer, 'igp')
@@ -72,6 +77,8 @@ export class AbilityRepository {
         seasonId: Number(seasonId),
       });
     }
+
+    applySince(query, since);
 
     const rows = await query.groupBy('igp.playerId').getRawMany();
 
