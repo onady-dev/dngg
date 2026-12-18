@@ -9,6 +9,7 @@ import { Payment } from 'src/entities/Payment.entity';
 import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
 import { AdminGuard } from './admin.guard';
+import { SubscriptionModule } from '../subscription/subscription.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { AdminGuard } from './admin.guard';
       }),
     }),
     TypeOrmModule.forFeature([AppSetting, Group, Subscription, Payment]),
+    SubscriptionModule,
   ],
   controllers: [AdminController],
   providers: [AdminService, AdminGuard],

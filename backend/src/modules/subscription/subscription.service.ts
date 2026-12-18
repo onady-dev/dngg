@@ -20,11 +20,13 @@ import { Subscription } from 'src/entities/Subscription.entity';
 import { Payment } from 'src/entities/Payment.entity';
 import { Group } from 'src/entities/Group.entity';
 import { TossBillingClient } from './toss-billing.client';
-import { getFreeGameLimit, getPrice } from './subscription.config';
+import { getPrice } from './subscription.config';
+import { getFreeWindowDays } from '../plan/plan.config';
 import { addBillingPeriod, computeGraceEnd } from './subscription.util';
 import {
   ACTIVE_STATUSES,
   BillingCycle,
+  SubscriptionKind,
   SubscriptionStatus,
 } from './subscription.constants';
 import { BillingKeyRequestDto } from './subscription.request.dto';
@@ -37,8 +39,18 @@ export interface SubscriptionStatusResponse {
   billingCycle: BillingCycle | null;
   currentPeriodEnd: Date | null;
   cancelAtPeriodEnd: boolean;
+  // 유효 구독의 종류. comp = 결제 없는 무료 프로(창립 그룹·신규 체험).
+  kind: SubscriptionKind | null;
+  // 요청자 그룹의 플랜. 유료화 미시작이면 전원 'pro'.
+  // 주의: 다른 그룹 화면(랭킹 등)의 잠금 판단에는 쓰지 말 것 — 각 조회 응답의 locked를 쓴다.
+  tier: 'pro' | 'free';
+  // 무료 그룹이 볼 수 있는 최근 기간(일)
+  windowDays: number;
+  // @deprecated 경기 수 무료 한도는 2026-12 제거됨. 구버전 프론트 호환용 고정값.
   freeGamesUsed: number;
+  // @deprecated
   freeGameLimit: number;
+  // @deprecated
   remainingFreeGames: number;
   customerKey: string;
   prices: { monthly: number; yearly: number };
@@ -79,8 +91,6 @@ export class SubscriptionService {
 
   async getStatus(groupId: number): Promise<SubscriptionStatusResponse> {
     const group = await this.groupRepo.findOne({ where: { id: groupId } });
-    const freeGamesUsed = group?.freeGamesUsed ?? 0;
-    const freeGameLimit = getFreeGameLimit();
     const customerKey = group ? await this.ensureCustomerKey(group) : '';
     const active = await this.findActiveSubscription(groupId);
     const monetizationStarted = !!(await this.dataSource
@@ -93,9 +103,14 @@ export class SubscriptionService {
       billingCycle: active ? active.billingCycle : null,
       currentPeriodEnd: active ? active.currentPeriodEnd : null,
       cancelAtPeriodEnd: active ? active.cancelAtPeriodEnd : false,
-      freeGamesUsed,
-      freeGameLimit,
-      remainingFreeGames: Math.max(0, freeGameLimit - freeGamesUsed),
+      kind: active ? active.kind : null,
+      tier: !monetizationStarted || active ? 'pro' : 'free',
+      windowDays: getFreeWindowDays(),
+      // 구버전 프론트는 monetizationStarted && remainingFreeGames <= 3 일 때 경고를 띄운다.
+      // 유료화 시작은 새 프론트 배포 뒤에만 하므로 실사용 경로는 없지만, 경고가 뜨지 않게 둔다.
+      freeGamesUsed: 0,
+      freeGameLimit: 0,
+      remainingFreeGames: 999,
       customerKey,
       prices: { monthly: getPrice('monthly'), yearly: getPrice('yearly') },
       monetizationStarted,

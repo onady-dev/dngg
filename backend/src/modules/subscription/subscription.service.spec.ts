@@ -370,6 +370,30 @@ describe('SubscriptionService.getStatus', () => {
     const status = await service.getStatus(GROUP_ID);
 
     expect(status.monetizationStarted).toBe(false);
+    expect(status.tier).toBe('pro');
+    expect(status.kind).toBeNull();
+    expect(status.windowDays).toBe(30);
+  });
+
+  test('유료화 시작 후 유효 구독이 없으면 free, comp가 있으면 pro + kind=comp', async () => {
+    const dataSource = makeDataSource();
+    dataSource.getRepository = jest.fn().mockReturnValue({
+      findOne: jest.fn().mockResolvedValue({ key: 'k', value: 'v' }),
+    });
+    const none = makeService({ dataSource });
+    expect((await none.service.getStatus(GROUP_ID)).tier).toBe('free');
+
+    const comp = makeService({ dataSource });
+    comp.subRepo.findOne.mockResolvedValue({
+      status: 'active',
+      kind: 'comp',
+      billingCycle: 'monthly',
+      currentPeriodEnd: new Date(),
+      cancelAtPeriodEnd: true,
+    });
+    const status = await comp.service.getStatus(GROUP_ID);
+    expect(status.tier).toBe('pro');
+    expect(status.kind).toBe('comp');
   });
 });
 
