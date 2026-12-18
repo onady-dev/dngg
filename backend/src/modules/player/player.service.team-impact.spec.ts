@@ -33,7 +33,7 @@ describe('PlayerService.getPlayerTeamImpact', () => {
   it('완료 경기 집계로 팀 기여도를 계산해 반환', async () => {
     const { service, teamImpactRepository } = makeService();
     const result = await service.getPlayerTeamImpact(1);
-    expect(teamImpactRepository.findFinishedGames).toHaveBeenCalledWith(1, undefined);
+    expect(teamImpactRepository.findFinishedGames).toHaveBeenCalledWith(1, undefined, null);
     expect(teamImpactRepository.aggregateTeamByItem).toHaveBeenCalledWith([1]);
     expect(result.playerId).toBe(1);
     expect(result.groupId).toBe(7);
@@ -74,7 +74,7 @@ describe('PlayerService.getPlayerContribution', () => {
     const result = await service.getPlayerContribution(1, 3);
     expect(
       teamImpactRepository.findGroupFinishedParticipants,
-    ).toHaveBeenCalledWith(7, 3);
+    ).toHaveBeenCalledWith(7, 3, null);
     expect(teamImpactRepository.aggregateTeamByItem).toHaveBeenCalledWith([1]);
     expect(result).toMatchObject({ playerId: 1, groupId: 7, hasData: true, rank: 1, poolSize: 2 });
   });

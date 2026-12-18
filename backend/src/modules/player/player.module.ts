@@ -13,9 +13,11 @@ import { InGamePlayersRepository } from 'src/repository/inGamePlayers.repository
 import { AbilityRepository } from 'src/repository/ability.repository';
 import { TeamImpactRepository } from 'src/repository/team-impact.repository';
 import { InGamePlayer } from 'src/entities/InGamePlayer.entity';
+import { PlanModule } from '../plan/plan.module';
 @Module({
   imports: [
     TypeOrmModule.forFeature([Game, Player, Group, InGamePlayer, Log, Logitem]),
+    PlanModule,
   ],
   controllers: [PlayerController],
   providers: [
