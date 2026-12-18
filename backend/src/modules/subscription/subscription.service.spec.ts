@@ -299,6 +299,48 @@ describe('SubscriptionService.grantComp', () => {
   });
 });
 
+describe('SubscriptionService.grantTrialIfStarted', () => {
+  const make = (started: boolean, existing = 0) => {
+    const subRepoTx = {
+      count: jest.fn().mockResolvedValue(existing),
+      save: jest.fn(async (o: any) => o),
+    };
+    const dataSource = {
+      getRepository: jest.fn().mockReturnValue({
+        findOne: jest
+          .fn()
+          .mockResolvedValue(started ? { key: 'k', value: 'v' } : null),
+      }),
+      manager: { getRepository: jest.fn().mockReturnValue(subRepoTx) },
+    };
+    const service = new SubscriptionService(
+      {} as any,
+      {} as any,
+      {} as any,
+      {} as any,
+      dataSource as any,
+    );
+    return { service, subRepoTx };
+  };
+
+  test('유료화 미시작이면 체험을 주지 않는다', async () => {
+    const { service, subRepoTx } = make(false);
+    expect(await service.grantTrialIfStarted(GROUP_ID)).toBe(false);
+    expect(subRepoTx.save).not.toHaveBeenCalled();
+  });
+
+  test('유료화 시작 후면 30일 comp를 준다', async () => {
+    const { service, subRepoTx } = make(true);
+    expect(await service.grantTrialIfStarted(GROUP_ID)).toBe(true);
+    const saved = subRepoTx.save.mock.calls[0][0];
+    expect(saved.kind).toBe('comp');
+    const days =
+      (saved.currentPeriodEnd.getTime() - saved.currentPeriodStart.getTime()) /
+      86400000;
+    expect(days).toBe(30);
+  });
+});
+
 describe('SubscriptionService.cancel/resume', () => {
   const { NotFoundException } = require('@nestjs/common');
 

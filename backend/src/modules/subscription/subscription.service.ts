@@ -22,6 +22,7 @@ import { Group } from 'src/entities/Group.entity';
 import { TossBillingClient } from './toss-billing.client';
 import { getPrice } from './subscription.config';
 import { getFreeWindowDays } from '../plan/plan.config';
+import { TRIAL_COMP_DAYS } from '../plan/plan.constants';
 import { addBillingPeriod, computeGraceEnd } from './subscription.util';
 import {
   ACTIVE_STATUSES,
@@ -335,6 +336,17 @@ export class SubscriptionService {
       billingKey: null as unknown as string,
     });
     return true;
+  }
+
+  // 신규 그룹 프로 체험: 유료화가 시작된 뒤에 만들어진 그룹에만 30일 comp를 준다.
+  // 호출자는 그룹 생성 트랜잭션이 커밋된 뒤 부르고, 실패해도 가입을 실패시키지 않는다
+  // (체험 누락은 관리자가 복구 가능, 가입 실패는 사용자가 이탈한다).
+  async grantTrialIfStarted(groupId: number): Promise<boolean> {
+    const started = await this.dataSource
+      .getRepository(AppSetting)
+      .findOne({ where: { key: MONETIZATION_STARTED_KEY } });
+    if (!started) return false;
+    return this.grantComp(groupId, TRIAL_COMP_DAYS);
   }
 
   // 그룹 삭제 시 호출 — 유효 구독을 즉시 종료하고 자동결제를 중단한다.

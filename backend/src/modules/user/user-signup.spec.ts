@@ -241,3 +241,54 @@ describe('createUser 유니크 위반 처리', () => {
     expect(queryRunner.rollbackTransaction).toHaveBeenCalled();
   });
 });
+
+// 유료화 이후 가입 그룹은 30일 프로 체험을 받는다. 부여는 가입 커밋 뒤에 하고,
+// 실패해도 가입은 성공해야 한다.
+describe('createUser 프로 체험 부여', () => {
+  const makeService = (subscriptionService: unknown) => {
+    const emailVerification = {
+      assertVerified: jest
+        .fn()
+        .mockResolvedValue({ email: 'a@b.c', verificationId: 5 }),
+      markConsumed: jest.fn(),
+    };
+    const queryRunner = makeQueryRunner();
+    const dataSource = { createQueryRunner: () => queryRunner };
+    const service = new UserService(
+      {} as unknown as Repository<User>,
+      {} as unknown as GroupRepository,
+      dataSource as unknown as DataSource,
+      {} as unknown as JwtService,
+      emailVerification as unknown as EmailVerificationService,
+      subscriptionService as never,
+    );
+    return { service, queryRunner };
+  };
+
+  test('가입 커밋 뒤에 새 그룹 id로 체험 부여를 요청한다', async () => {
+    const subscriptionService = {
+      grantTrialIfStarted: jest.fn().mockResolvedValue(true),
+    };
+    const { service, queryRunner } = makeService(subscriptionService);
+
+    await service.createUser(baseDto);
+
+    expect(subscriptionService.grantTrialIfStarted).toHaveBeenCalledWith(1);
+    const commitOrder =
+      queryRunner.commitTransaction.mock.invocationCallOrder[0];
+    const grantOrder =
+      subscriptionService.grantTrialIfStarted.mock.invocationCallOrder[0];
+    expect(commitOrder).toBeLessThan(grantOrder);
+  });
+
+  test('체험 부여가 실패해도 가입은 성공한다', async () => {
+    const subscriptionService = {
+      grantTrialIfStarted: jest.fn().mockRejectedValue(new Error('db down')),
+    };
+    const { service } = makeService(subscriptionService);
+
+    const user = await service.createUser(baseDto);
+
+    expect(user.name).toBe('홍길동');
+  });
+});
