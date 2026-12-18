@@ -12,10 +12,12 @@ import { GameRepository } from 'src/repository/game.repository';
 import { Log } from 'src/entities/Log.entity';
 import { RankingsRepository } from 'src/repository/rankings.repository';
 import { InGamePlayer } from 'src/entities/InGamePlayer.entity';
+import { PlanModule } from '../plan/plan.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Game, Logitem, Player, Group, Log, InGamePlayer]),
+    PlanModule,
   ],
   controllers: [LogController],
   providers: [LogService, LogRepository, GameRepository, RankingsRepository],

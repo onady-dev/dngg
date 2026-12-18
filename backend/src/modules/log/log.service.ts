@@ -11,10 +11,11 @@ import { InGamePlayer } from 'src/entities/InGamePlayer.entity';
 import { GameSummary, Player } from './types';
 import { assertIdsInGroup, findOwnedGame } from 'src/common/group-access';
 import { RankingsRepository } from 'src/repository/rankings.repository';
-import { computeRankings } from './rankings.util';
+import { computeRankings, trimToLeaders } from './rankings.util';
 import { RankingsResponse } from './rankings.types';
 import { computeEfficiency } from 'src/common/efficiency';
 import { aggregateMatchRecords } from 'src/common/match-points';
+import { GroupPlan, PlanService } from '../plan/plan.service';
 
 @Injectable()
 export class LogService {
@@ -23,7 +24,21 @@ export class LogService {
     private readonly gameRepository: GameRepository,
     private readonly dataSource: DataSource,
     private readonly rankingsRepository: RankingsRepository,
+    // 선택 주입: 기존 단위 테스트는 4개 인자로 생성한다(없으면 pro 취급).
+    // 운영 DI에서는 항상 주입된다.
+    private readonly planService?: PlanService,
   ) {}
+
+  // 보는 대상 그룹의 플랜 (보는 사람과 무관)
+  private async planFor(groupId: number): Promise<GroupPlan> {
+    if (!this.planService) return { tier: 'pro', since: null, windowDays: 0 };
+    return this.planService.getGroupPlan(Number(groupId));
+  }
+
+  // 무료 플랜이 볼 수 없는 날짜(하한 이전)인지. 'YYYY-MM-DD' 문자열 비교.
+  private isBeforeWindow(plan: GroupPlan, date: string): boolean {
+    return !!plan.since && String(date) < plan.since;
+  }
 
   // 대상 게임이 요청자의 소속 그룹 소유인지 검증하고 게임을 반환한다.
   private async assertGameInGroup(gameId: number, userGroupId: number) {
@@ -31,10 +46,13 @@ export class LogService {
   }
 
   async getLogByGroupId(groupId: number) {
-    return this.logRepository.findByGroupId(groupId);
+    const plan = await this.planFor(groupId);
+    return this.logRepository.findByGroupId(groupId, plan.since);
   }
 
   async getLogByDaily(dateString: string, groupId: number) {
+    const plan = await this.planFor(groupId);
+    if (this.isBeforeWindow(plan, dateString)) return [];
     const playerMap = new Map<number, Player>();
     const logs = await this.logRepository.findByDaily(dateString, groupId);
     logs?.forEach((log: any) => {
@@ -87,10 +105,13 @@ export class LogService {
   }
 
   async getDailyDates(groupId: number) {
-    return this.logRepository.findDailyDates(groupId);
+    const plan = await this.planFor(groupId);
+    return this.logRepository.findDailyDates(groupId, plan.since);
   }
 
   async getDailyGames(dateString: string, groupId: number) {
+    const plan = await this.planFor(groupId);
+    if (this.isBeforeWindow(plan, dateString)) return [];
     const logs = await this.logRepository.findDailyLogsWithGame(
       dateString,
       groupId,
@@ -143,8 +164,23 @@ export class LogService {
     return this.logRepository.findLogsByGameId(gameId);
   }
 
+  // 시즌 성적표의 원천이 되는 선수 전체 로그 — 무료 플랜이면 최근 기간만 내려준다.
+  // 대상 그룹은 선수 소속 그룹(소프트 삭제 선수 포함)으로 판정한다.
   async getLogByPlayerId(playerId: number, seasonId?: number) {
-    return this.logRepository.findByPlayerId(playerId, seasonId);
+    let since: string | null = null;
+    if (this.planService) {
+      const player = await this.dataSource
+        .getRepository(PlayerEntity)
+        .findOne({ where: { id: Number(playerId) }, withDeleted: true });
+      if (player) {
+        const plan = await this.planFor(player.groupId);
+        if (plan.since) {
+          since = plan.since;
+          seasonId = undefined; // 무료 플랜은 시즌 선택 대신 최근 기간
+        }
+      }
+    }
+    return this.logRepository.findByPlayerId(playerId, seasonId, since);
   }
 
   async getLogByLogitemId(logitemId: number) {
@@ -160,19 +196,34 @@ export class LogService {
     groupId: number,
     seasonId?: number,
   ): Promise<RankingsResponse> {
-    const matchFilter = { groupId, seasonId };
+    const plan = await this.planFor(groupId);
+    const free = plan.tier === 'free';
+    // 무료 플랜은 시즌 선택을 무시하고 최근 기간만 집계한다.
+    const season = free ? undefined : seasonId;
+    const since = free ? plan.since : null;
+    const matchFilter = { groupId, seasonId: season, since };
     const [rows, gamesPlayed, matchScores, matchParticipants] =
       await Promise.all([
-        this.rankingsRepository.aggregateRankings(groupId, seasonId),
-        this.rankingsRepository.aggregateLoggedGamesPlayed(groupId, seasonId),
+        this.rankingsRepository.aggregateRankings(groupId, season, since),
+        this.rankingsRepository.aggregateLoggedGamesPlayed(
+          groupId,
+          season,
+          since,
+        ),
         this.rankingsRepository.aggregateMatchScores(matchFilter),
         this.rankingsRepository.findMatchParticipants(matchFilter),
       ]);
-    return computeRankings({
+    const result = computeRankings({
       rows,
       gamesPlayed,
       matchRecords: aggregateMatchRecords(matchScores, matchParticipants),
     });
+    if (!free) return { ...result, locked: false, windowDays: null };
+    return {
+      rankings: trimToLeaders(result.rankings),
+      locked: true,
+      windowDays: plan.windowDays,
+    };
   }
 
   async createLog(log: PostLogRequestDto, userGroupId: number) {
@@ -238,14 +289,13 @@ export class LogService {
   }
 
   // 이미 입력한 기록의 선수나 항목을 고친다. 순번(sequence)과 쿼터는 그대로 둔다.
-  async updateLog(
-    logId: number,
-    dto: PatchLogRequestDto,
-    userGroupId: number,
-  ) {
+  async updateLog(logId: number, dto: PatchLogRequestDto, userGroupId: number) {
     const log = await this.logRepository.findLogById(logId);
     if (!log) {
-      throw new HttpException('수정할 기록을 찾을 수 없습니다.', HttpStatus.NOT_FOUND);
+      throw new HttpException(
+        '수정할 기록을 찾을 수 없습니다.',
+        HttpStatus.NOT_FOUND,
+      );
     }
     // 로그의 groupId가 아니라 게임의 실제 소유 그룹으로 검증한다.
     await this.assertGameInGroup(log.gameId, userGroupId);
@@ -274,7 +324,11 @@ export class LogService {
         await this.dataSource
           .getRepository(InGamePlayer)
           .update(
-            { groupId: userGroupId, gameId: log.gameId, playerId: dto.playerId },
+            {
+              groupId: userGroupId,
+              gameId: log.gameId,
+              playerId: dto.playerId,
+            },
             { participated: true },
           );
       }
