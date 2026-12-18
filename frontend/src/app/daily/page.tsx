@@ -15,6 +15,8 @@ import StatLeaders from './components/StatLeaders';
 import SectionError from './components/SectionError';
 import { GameSummary, LogItemDef, PlayerRecord } from './types';
 import { buildStats } from './stats';
+import Link from 'next/link';
+import { useAuthStore } from '@/app/stores/useAuthStore';
 
 const DailyPage = () => {
   const [selectedDate, setSelectedDate] = useState<string>('');
@@ -29,6 +31,20 @@ const DailyPage = () => {
   });
 
   const dates = datesQuery.data ?? [];
+
+  // 무료 플랜 안내: 날짜 목록은 서버가 이미 최근 기간으로 잘라 준다(응답이 배열이라 플래그가
+  // 없다). 안내는 내 그룹을 볼 때만 내 구독 상태로 띄운다 — 다른 그룹 화면에서는 판정할 수 없다.
+  const { user } = useAuthStore();
+  const ownGroup = !!user && user.groupId === selectedGroup;
+  const planQuery = useQuery<{ tier?: 'pro' | 'free'; windowDays?: number }>({
+    queryKey: ['subscription', 'status'],
+    queryFn: async () => (await api.get('/subscription/status')).data,
+    enabled: mounted && ownGroup,
+  });
+  const freeWindowDays =
+    ownGroup && planQuery.data?.tier === 'free'
+      ? (planQuery.data.windowDays ?? 30)
+      : null;
 
   // 날짜 목록 로드 후(또는 그룹 변경으로 목록이 바뀐 후) 최신 날짜를 기본 선택
   useEffect(() => {
@@ -176,6 +192,13 @@ const DailyPage = () => {
           )}
         </Body>
       )}
+
+      {freeWindowDays && (
+        <WindowNotice>
+          최근 {freeWindowDays}일 기록만 보여요. 지난 기록은{' '}
+          <Link href="/subscription">프로</Link>에서 볼 수 있어요.
+        </WindowNotice>
+      )}
     </Container>
   );
 };
@@ -297,3 +320,14 @@ const LoadingSpinner = styled.div`
 `;
 
 export default DailyPage;
+
+const WindowNotice = styled.p`
+  margin: 16px 4px 0;
+  font-size: 13px;
+  color: #64748b;
+
+  a {
+    color: #2563eb;
+    font-weight: 600;
+  }
+`;
