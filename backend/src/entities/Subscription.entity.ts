@@ -54,6 +54,14 @@ export class Subscription {
   @Column('timestamp', { nullable: true })
   reminderSentAt: Date | null;
 
+  // 관리자가 직접 부여한 comp의 부여자(user id)와 사유. 시스템 부여(창립·체험)는 null.
+  // "이 팀은 왜 무료인가" 추적과 레퍼럴 보상 집계용.
+  @Column('int', { nullable: true })
+  grantedBy: number | null;
+
+  @Column('varchar', { length: 100, nullable: true })
+  note: string | null;
+
   // 토스 발급값 — 어떤 API 응답에도 포함 금지
   @Column('varchar', { nullable: true })
   billingKey: string;

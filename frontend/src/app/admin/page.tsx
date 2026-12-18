@@ -29,7 +29,27 @@ interface AdminGroupRow {
   subscriptionStatus: string;
   // 'paid' | 'comp'(무료 프로). 구버전 백엔드 응답에는 없다.
   subscriptionKind?: string | null;
+  subscriptionPeriodEnd?: string | null;
+  // 관리자가 부여한 무료 프로의 사유
+  compNote?: string | null;
 }
+
+// 관리자 무료 프로 기간 선택지. "permanent" = 무기한(서버에 days: null).
+const COMP_PERIODS = [
+  { value: "30", label: "30일" },
+  { value: "90", label: "90일" },
+  { value: "365", label: "1년" },
+  { value: "permanent", label: "무기한" },
+] as const;
+
+// 무기한 comp는 2099년 만료로 저장된다 — 날짜 대신 "무기한"으로 보여준다.
+const compEndText = (end?: string | null) => {
+  if (!end) return "";
+  const date = new Date(end);
+  return date.getUTCFullYear() >= 2099
+    ? "무기한"
+    : `~${date.toLocaleDateString("ko-KR")}`;
+};
 
 interface SubscriptionOverview {
   statusCounts: { status: string; count: number }[];
@@ -218,6 +238,71 @@ const AdminPage = () => {
     );
   };
 
+  // 그룹별 무료 프로 기간 선택값 (기본 90일)
+  const [compPeriods, setCompPeriods] = useState<Record<number, string>>({});
+
+  const grantCompMutation = useMutation({
+    mutationFn: async (params: {
+      groupId: number;
+      days: number | null;
+      note: string;
+    }) =>
+      (
+        await api.post(`/admin/groups/${params.groupId}/comp`, {
+          days: params.days,
+          note: params.note,
+        })
+      ).data,
+    onSuccess: () => {
+      showToast("무료 프로를 부여했습니다.", "success");
+      queryClient.invalidateQueries({ queryKey: ["admin"] });
+    },
+    onError: (error: unknown) => {
+      const message = (error as { response?: { data?: { message?: string } } })
+        ?.response?.data?.message;
+      showToast(message ?? "무료 프로 부여에 실패했습니다.", "error");
+    },
+  });
+
+  const revokeCompMutation = useMutation({
+    mutationFn: async (groupId: number) =>
+      (await api.delete(`/admin/groups/${groupId}/comp`)).data,
+    onSuccess: () => {
+      showToast("무료 프로를 회수했습니다.", "success");
+      queryClient.invalidateQueries({ queryKey: ["admin"] });
+    },
+    onError: () => showToast("무료 프로 회수에 실패했습니다.", "error"),
+  });
+
+  const handleGrantComp = (group: AdminGroupRow) => {
+    const period = compPeriods[group.id] ?? "90";
+    const label = COMP_PERIODS.find((p) => p.value === period)?.label ?? period;
+    const note = window.prompt(
+      `${group.name}에 무료 프로 ${label}을 부여합니다.` +
+        (group.subscriptionKind === "comp"
+          ? "\n기존 무료 프로는 이 기간으로 교체됩니다."
+          : "") +
+        "\n\n사유를 적어주세요 (예: 레퍼럴 보상, 자체 팀).",
+      "",
+    );
+    if (note === null) return; // 취소
+    grantCompMutation.mutate({
+      groupId: group.id,
+      days: period === "permanent" ? null : Number(period),
+      note,
+    });
+  };
+
+  const handleRevokeComp = (group: AdminGroupRow) => {
+    if (
+      window.confirm(
+        `${group.name}의 무료 프로를 지금 종료합니다. 유료화가 시작된 상태라면 바로 무료 플랜이 됩니다.`,
+      )
+    ) {
+      revokeCompMutation.mutate(group.id);
+    }
+  };
+
   const startMutation = useMutation({
     mutationFn: async () => (await api.post("/admin/monetization/start")).data,
     onSuccess: (data: { compGranted?: number }) => {
@@ -337,7 +422,13 @@ const AdminPage = () => {
                     {group.subscriptionStatus === "none" ? (
                       <S.Badge $tone="muted">없음</S.Badge>
                     ) : group.subscriptionKind === "comp" ? (
-                      <S.Badge $tone="muted">무료 프로</S.Badge>
+                      <S.Badge
+                        $tone="muted"
+                        title={group.compNote ?? undefined}
+                      >
+                        무료 프로 {compEndText(group.subscriptionPeriodEnd)}
+                        {group.compNote ? ` · ${group.compNote}` : ""}
+                      </S.Badge>
                     ) : group.subscriptionStatus === "active" ? (
                       <S.Badge $tone="ok">active</S.Badge>
                     ) : (
@@ -349,7 +440,44 @@ const AdminPage = () => {
                   <td>
                     <S.SmallButton onClick={() => handleSwitch(group.id)}>
                       이 그룹으로 전환
-                    </S.SmallButton>
+                    </S.SmallButton>{" "}
+                    {group.subscriptionKind !== "paid" && (
+                      <>
+                        <select
+                          aria-label={`${group.name} 무료 프로 기간`}
+                          value={compPeriods[group.id] ?? "90"}
+                          onChange={(e) =>
+                            setCompPeriods((prev) => ({
+                              ...prev,
+                              [group.id]: e.target.value,
+                            }))
+                          }
+                        >
+                          {COMP_PERIODS.map((p) => (
+                            <option key={p.value} value={p.value}>
+                              {p.label}
+                            </option>
+                          ))}
+                        </select>{" "}
+                        <S.SmallButton
+                          onClick={() => handleGrantComp(group)}
+                          disabled={grantCompMutation.isPending}
+                        >
+                          프로 부여
+                        </S.SmallButton>
+                      </>
+                    )}
+                    {group.subscriptionKind === "comp" && (
+                      <>
+                        {" "}
+                        <S.SmallButton
+                          onClick={() => handleRevokeComp(group)}
+                          disabled={revokeCompMutation.isPending}
+                        >
+                          프로 회수
+                        </S.SmallButton>
+                      </>
+                    )}
                   </td>
                 </tr>
               ))}

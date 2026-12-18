@@ -154,6 +154,8 @@ describe('AdminService — 현황/그룹 전환', () => {
         freeGamesUsed: 3,
         subscriptionStatus: 'none',
         subscriptionKind: null,
+        subscriptionPeriodEnd: null,
+        compNote: null,
       },
       {
         id: 2,
@@ -162,6 +164,8 @@ describe('AdminService — 현황/그룹 전환', () => {
         freeGamesUsed: 12,
         subscriptionStatus: 'active',
         subscriptionKind: 'comp',
+        subscriptionPeriodEnd: null,
+        compNote: null,
       },
     ]);
   });

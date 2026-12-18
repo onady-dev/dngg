@@ -22,7 +22,7 @@ import { Group } from 'src/entities/Group.entity';
 import { TossBillingClient } from './toss-billing.client';
 import { getPrice } from './subscription.config';
 import { getFreeWindowDays } from '../plan/plan.config';
-import { TRIAL_COMP_DAYS } from '../plan/plan.constants';
+import { PERMANENT_COMP_END, TRIAL_COMP_DAYS } from '../plan/plan.constants';
 import { addBillingPeriod, computeGraceEnd } from './subscription.util';
 import {
   ACTIVE_STATUSES,
@@ -324,7 +324,9 @@ export class SubscriptionService {
       where: { group: { id: groupId }, status: In(ACTIVE_STATUSES) },
     });
     if (existing > 0) return false;
-    const currentPeriodEnd = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+    const currentPeriodEnd = new Date(
+      now.getTime() + days * 24 * 60 * 60 * 1000,
+    );
     await repo.save({
       group: { id: groupId } as Group,
       kind: 'comp',
@@ -336,6 +338,67 @@ export class SubscriptionService {
       billingKey: null as unknown as string,
     });
     return true;
+  }
+
+  // 관리자 직접 부여: 유료 구독이 있으면 거부(결제 중인 팀을 무료로 덮지 않는다).
+  // 이미 comp가 있으면 종료하고 새 만료일로 교체한다(기간 합산 없음 — 결과 예측이 쉽다).
+  // days가 null이면 무기한(PERMANENT_COMP_END).
+  async adminGrantComp(
+    groupId: number,
+    days: number | null,
+    adminUserId: number,
+    note: string | null,
+    now: Date = new Date(),
+  ): Promise<{ currentPeriodEnd: Date }> {
+    const currentPeriodEnd =
+      days === null
+        ? PERMANENT_COMP_END
+        : new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+    await this.dataSource.transaction(async (manager) => {
+      const repo = manager.getRepository(Subscription);
+      const active = await repo.find({
+        where: { group: { id: groupId }, status: In(ACTIVE_STATUSES) },
+      });
+      if (active.some((sub) => sub.kind !== 'comp')) {
+        throw new ConflictException(
+          '유료 구독 중인 그룹에는 무료 프로를 부여할 수 없습니다.',
+        );
+      }
+      // 부분 유니크 인덱스(그룹당 유효 구독 1개) 때문에 기존 comp를 먼저 종료한다.
+      for (const sub of active) {
+        await repo.update(sub.id, { status: 'canceled' as SubscriptionStatus });
+      }
+      await repo.save({
+        group: { id: groupId } as Group,
+        kind: 'comp',
+        billingCycle: 'monthly',
+        status: 'active' as SubscriptionStatus,
+        currentPeriodStart: now,
+        currentPeriodEnd,
+        cancelAtPeriodEnd: true,
+        billingKey: null as unknown as string,
+        grantedBy: adminUserId,
+        note: note?.trim() ? note.trim() : null,
+      });
+    });
+    return { currentPeriodEnd };
+  }
+
+  // 관리자 회수: 유효 comp만 즉시 종료한다. 유료 구독은 건드리지 않는다.
+  async adminRevokeComp(groupId: number): Promise<void> {
+    const comp = await this.subRepo.findOne({
+      where: {
+        group: { id: groupId },
+        status: In(ACTIVE_STATUSES),
+        kind: 'comp',
+      },
+    });
+    if (!comp) {
+      throw new NotFoundException('회수할 무료 프로가 없습니다.');
+    }
+    await this.subRepo.update(comp.id, {
+      status: 'canceled' as SubscriptionStatus,
+    });
   }
 
   // 신규 그룹 프로 체험: 유료화가 시작된 뒤에 만들어진 그룹에만 30일 comp를 준다.
