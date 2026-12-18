@@ -22,6 +22,7 @@ import {
   SITEWIDE_LOGIN_THROTTLE_TTL_MS,
   SITEWIDE_LOGIN_THROTTLER_NAME,
 } from './login-throttler.guard';
+import { SubscriptionModule } from '../subscription/subscription.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import {
     }),
     TypeOrmModule.forFeature([User, Group, EmailVerification]),
     MailModule,
+    SubscriptionModule,
     // 전역 가드로 걸지 않는다 — /user/login에만 @UseGuards로 붙인다.
     // 순서가 중요하다: ThrottlerGuard는 배열 순서대로 각 스로틀러를 평가하고 처음
     // 초과한 곳에서 던진다. 두 ttl이 같아(둘 다 300000ms) onModuleInit의 ttl 기준

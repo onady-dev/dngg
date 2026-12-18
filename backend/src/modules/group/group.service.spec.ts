@@ -14,6 +14,7 @@ const makeService = () => {
   };
   const subscriptionService = {
     cancelForGroup: jest.fn().mockResolvedValue(undefined),
+    grantTrialIfStarted: jest.fn().mockResolvedValue(false),
   };
   // onModuleInit 시드가 사용하는 트랜잭션 EntityManager 목
   const txManager = {

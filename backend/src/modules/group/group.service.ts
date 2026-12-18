@@ -62,6 +62,15 @@ export class GroupService implements OnModuleInit {
     const groupInstance = plainToInstance(Group, group);
     const created = await this.groupRepository.createGroup(groupInstance);
     await seedLogitemsForGroup(this.logitemRepository.manager, created.id);
+    // 유료화 이후 생성 그룹의 30일 프로 체험 (실패해도 생성은 성공)
+    try {
+      await this.subscriptionService.grantTrialIfStarted(created.id);
+    } catch (error) {
+      this.logger.error(
+        `그룹 ${created.id} 프로 체험 부여 실패`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
     return created;
   }
 

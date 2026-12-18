@@ -11,6 +11,7 @@ import { GroupRepository } from 'src/repository/group.repository';
 import { EmailVerificationService } from './email-verification.service';
 import { seedLogitemsForGroup } from '../logitem/logitem-seed';
 import { ADMIN_ROLE } from '../admin/admin.constants';
+import { SubscriptionService } from '../subscription/subscription.service';
 
 // bcrypt 패키지에 타입 선언이 없어 호출부가 `any`로 추론된다 — 신규 코드에서는
 // 타입을 명시해 unsafe-* 린트를 피한다. 기존 호출부는 out-of-scope로 남겨둔다.
@@ -35,6 +36,8 @@ export class UserService {
     private readonly dataSource: DataSource,
     private readonly jwtService: JwtService,
     private readonly emailVerificationService: EmailVerificationService,
+    // 선택 주입: 기존 단위 테스트는 5개 인자로 생성한다. 운영 DI에서는 항상 주입된다.
+    private readonly subscriptionService?: SubscriptionService,
   ) {}
 
   async createUser(dto: CreateUserDto): Promise<Omit<User, 'password'>> {
@@ -51,8 +54,9 @@ export class UserService {
       );
     }
 
+    let created: Omit<User, 'password'>;
     try {
-      return await this.withTransaction(async (manager) => {
+      created = await this.withTransaction(async (manager) => {
         const group = manager.create(Group, { name: dto.groupName });
         const savedGroup = await manager.save(Group, group);
         const hashedPassword = await bcrypt.hash(dto.password, 10);
@@ -88,6 +92,18 @@ export class UserService {
       }
       throw error;
     }
+
+    // 유료화 이후 가입 그룹의 30일 프로 체험. 가입 커밋 뒤에 부여하고,
+    // 실패해도 가입은 성공으로 둔다(로그로 남겨 관리자가 복구).
+    try {
+      await this.subscriptionService?.grantTrialIfStarted(created.groupId);
+    } catch (error) {
+      this.logger.error(
+        `그룹 ${created.groupId} 신규 가입 프로 체험 부여 실패`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+    return created;
   }
 
   // queryRunner 보일러플레이트 공통화: connect/startTransaction 실패도 release를
