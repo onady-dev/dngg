@@ -1,10 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SendEmailCommand, SESClient } from '@aws-sdk/client-ses';
 import { VerificationPurpose } from '../user/email-verification.constants';
-import {
-  INQUIRY_TYPE_LABELS,
-  InquiryType,
-} from '../inquiry/inquiry.constants';
+import { INQUIRY_TYPE_LABELS, InquiryType } from '../inquiry/inquiry.constants';
 
 export function buildVerificationMail(
   purpose: VerificationPurpose,
@@ -69,6 +66,37 @@ export function buildInquiryAnswerMail(
   };
 }
 
+// 무료 프로(comp) 만료 2주 전 리마인드. 결제자인 총무가 만료 후 무엇이 달라지는지와
+// 지금 할 수 있는 일(연간 결제)을 메일만 보고 알 수 있게 한다.
+export function buildCompReminderMail(
+  periodEnd: Date,
+  prices: { monthly: number; yearly: number },
+  windowDays: number,
+): { subject: string; body: string } {
+  const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
+  // KST 날짜로 표기 (서버는 UTC)
+  const kst = new Date(periodEnd.getTime() + 9 * 60 * 60 * 1000);
+  const endText = `${kst.getUTCMonth() + 1}월 ${kst.getUTCDate()}일`;
+  const yearlyPerMonth = Math.round(prices.yearly / 12 / 10) * 10;
+  return {
+    subject: `[dn.gg] 무료 프로가 ${endText}에 끝나요`,
+    body: [
+      '안녕하세요, dn.gg입니다.',
+      `팀의 무료 프로 기간이 ${endText}에 끝납니다. 자동 결제는 되지 않습니다.`,
+      '',
+      '■ 기간이 끝나면',
+      `- 경기 기록은 지금처럼 무제한 무료입니다.`,
+      `- 랭킹 전체 순위표, 시즌 성적표, 케미 랭킹, 최근 ${windowDays}일 이전 기록은 프로 전용이 됩니다.`,
+      '',
+      '■ 계속 쓰시려면',
+      `- 연간 ${won(prices.yearly)} (월 ${won(yearlyPerMonth)} 꼴) 또는 월 ${won(prices.monthly)}`,
+      '- 앱의 [설정 → 구독 관리]에서 바로 구독할 수 있습니다.',
+      '',
+      '궁금한 점은 이 메일에 답장하거나 앱의 [설정 → 문의·피드백]으로 보내주세요.',
+    ].join('\n'),
+  };
+}
+
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
@@ -119,6 +147,20 @@ export class MailService {
     answer: string,
   ): Promise<void> {
     const { subject, body } = buildInquiryAnswerMail(type, content, answer);
+    await this.send(to, subject, body);
+  }
+
+  async sendCompReminder(
+    to: string,
+    periodEnd: Date,
+    prices: { monthly: number; yearly: number },
+    windowDays: number,
+  ): Promise<void> {
+    const { subject, body } = buildCompReminderMail(
+      periodEnd,
+      prices,
+      windowDays,
+    );
     await this.send(to, subject, body);
   }
 }
