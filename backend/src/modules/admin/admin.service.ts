@@ -88,6 +88,8 @@ export class AdminService {
       gameCount: number;
       freeGamesUsed: number;
       subscriptionStatus: string;
+      // 'paid' | 'comp'(무료 프로) | null(구독 없음)
+      subscriptionKind: string | null;
     }[]
   > {
     const groups = await this.groupRepo.find({
@@ -105,17 +107,16 @@ export class AdminService {
       where: { status: In(ACTIVE_STATUSES) },
       relations: ['group'],
     });
-    const statusMap = new Map(
-      activeSubs
-        .filter((sub) => sub.group)
-        .map((sub) => [sub.group.id, sub.status as string]),
+    const subMap = new Map(
+      activeSubs.filter((sub) => sub.group).map((sub) => [sub.group.id, sub]),
     );
     return groups.map((group) => ({
       id: group.id,
       name: group.name,
       gameCount: countMap.get(group.id) ?? 0,
       freeGamesUsed: group.freeGamesUsed,
-      subscriptionStatus: statusMap.get(group.id) ?? 'none',
+      subscriptionStatus: subMap.get(group.id)?.status ?? 'none',
+      subscriptionKind: subMap.get(group.id)?.kind ?? null,
     }));
   }
 

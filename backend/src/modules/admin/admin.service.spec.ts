@@ -126,7 +126,7 @@ describe('AdminService — 현황/그룹 전환', () => {
     };
     const subRepo = {
       find: jest.fn().mockResolvedValue([
-        { status: 'active', group: { id: 2 } },
+        { status: 'active', kind: 'comp', group: { id: 2 } },
       ]),
     };
     const service = new AdminService(
@@ -153,6 +153,7 @@ describe('AdminService — 현황/그룹 전환', () => {
         gameCount: 5,
         freeGamesUsed: 3,
         subscriptionStatus: 'none',
+        subscriptionKind: null,
       },
       {
         id: 2,
@@ -160,6 +161,7 @@ describe('AdminService — 현황/그룹 전환', () => {
         gameCount: 0,
         freeGamesUsed: 12,
         subscriptionStatus: 'active',
+        subscriptionKind: 'comp',
       },
     ]);
   });
