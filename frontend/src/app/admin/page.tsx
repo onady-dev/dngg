@@ -26,8 +26,9 @@ interface AdminGroupRow {
   id: number;
   name: string;
   gameCount: number;
-  freeGamesUsed: number;
   subscriptionStatus: string;
+  // 'paid' | 'comp'(무료 프로). 구버전 백엔드 응답에는 없다.
+  subscriptionKind?: string | null;
 }
 
 interface SubscriptionOverview {
@@ -219,8 +220,11 @@ const AdminPage = () => {
 
   const startMutation = useMutation({
     mutationFn: async () => (await api.post("/admin/monetization/start")).data,
-    onSuccess: () => {
-      showToast("유료화 서비스가 시작되었습니다.", "success");
+    onSuccess: (data: { compGranted?: number }) => {
+      showToast(
+        `유료화 서비스가 시작되었습니다. 기존 그룹 ${data?.compGranted ?? 0}곳에 90일 무료 프로를 부여했습니다.`,
+        "success",
+      );
       queryClient.invalidateQueries({ queryKey: ["admin"] });
       queryClient.invalidateQueries({ queryKey: ["subscription"] });
     },
@@ -238,7 +242,7 @@ const AdminPage = () => {
 
   const handleStart = () => {
     const confirmed = window.confirm(
-      "유료화 서비스를 시작합니다.\n\n- 모든 그룹의 기존 게임 수가 무료 한도(10회)에 즉시 반영됩니다.\n- 이 작업은 되돌릴 수 없습니다.\n\n계속할까요?",
+      "유료화 서비스를 시작합니다.\n\n- 구독이 없는 기존 그룹 전원에게 90일 무료 프로가 부여됩니다.\n- 이후 무료 그룹은 기록은 무제한이고, 통계는 최근 30일·기본 기능만 보입니다.\n- 이후 가입하는 그룹은 30일 프로 체험을 받습니다.\n- 이 작업은 되돌릴 수 없습니다.\n\n계속할까요?",
     );
     if (confirmed) {
       startMutation.mutate();
@@ -320,7 +324,6 @@ const AdminPage = () => {
               <tr>
                 <th>그룹</th>
                 <th>게임 수</th>
-                <th>무료 사용</th>
                 <th>구독</th>
                 <th></th>
               </tr>
@@ -330,10 +333,11 @@ const AdminPage = () => {
                 <tr key={group.id}>
                   <td>{group.name}</td>
                   <td>{group.gameCount}</td>
-                  <td>{group.freeGamesUsed}</td>
                   <td>
                     {group.subscriptionStatus === "none" ? (
                       <S.Badge $tone="muted">없음</S.Badge>
+                    ) : group.subscriptionKind === "comp" ? (
+                      <S.Badge $tone="muted">무료 프로</S.Badge>
                     ) : group.subscriptionStatus === "active" ? (
                       <S.Badge $tone="ok">active</S.Badge>
                     ) : (
