@@ -65,6 +65,13 @@ export default function ChatWidget() {
     if (hiddenRoute) setOpen(false);
   }, [hiddenRoute]);
 
+  // CompBanner와 같은 쿼리 키 — 캐시를 공유해 요청이 늘지 않는다
+  const statusQuery = useQuery<{ monetizationStarted?: boolean }>({
+    queryKey: ["subscription", "status"],
+    queryFn: async () => (await api.get("/subscription/status")).data,
+    enabled: enabled && open,
+  });
+
   const unreadQuery = useQuery<{ unread: number }>({
     queryKey: ["chat", "unread"],
     queryFn: async () => (await api.get("/chat/unread")).data,
@@ -157,6 +164,10 @@ export default function ChatWidget() {
   if (!enabled) return null;
 
   const unread = open ? 0 : (unreadQuery.data?.unread ?? 0);
+  // 유료화 시작 전에는 결제 경로를 일절 노출하지 않는다 — 구독·입금 언급도 뺀다
+  const greeting = statusQuery.data?.monetizationStarted
+    ? "안녕하세요! 사용법, 기록 오류, 구독·입금 등 무엇이든 남겨 주세요. 운영자가 직접 답변드려요."
+    : "안녕하세요! 사용법, 기록 오류 등 무엇이든 남겨 주세요. 운영자가 직접 답변드려요.";
 
   return (
     <>
@@ -180,8 +191,7 @@ export default function ChatWidget() {
 
           <MessageList ref={listRef}>
             <Bubble $mine={false}>
-              안녕하세요! 사용법, 기록 오류, 구독·입금 등 무엇이든 남겨 주세요.
-              운영자가 직접 답변드려요.
+              {greeting}
             </Bubble>
             {messagesQuery.isError && (
               <Notice>
