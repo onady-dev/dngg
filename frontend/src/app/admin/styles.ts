@@ -179,3 +179,83 @@ export const ErrorLine = styled.p`
   gap: 0.5rem;
   flex-wrap: wrap;
 `;
+
+// ── 결제 관리 폼 ────────────────────────────────────────
+
+export const FormRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+  font-size: 0.85rem;
+  label {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: #4b5563;
+  }
+`;
+
+export const Input = styled.input`
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.85rem;
+  min-width: 0;
+`;
+
+export const Select = styled.select`
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  padding: 0.3rem 0.4rem;
+  font-size: 0.85rem;
+  background: #fff;
+`;
+
+// 표 아래로 펼쳐지는 상세 패널 (그룹 결제 상세·환불 폼)
+export const Panel = styled.div`
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.9rem 1rem;
+  border-radius: 10px;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  font-size: 0.85rem;
+`;
+
+export const PanelTitle = styled.h3`
+  font-size: 0.85rem;
+  font-weight: 700;
+  margin: 0.9rem 0 0.4rem;
+  &:first-child {
+    margin-top: 0;
+  }
+`;
+
+export const StatGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+`;
+
+export const Stat = styled.div`
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  background: #f9fafb;
+  border: 1px solid #f3f4f6;
+  span {
+    display: block;
+    font-size: 0.75rem;
+    color: #6b7280;
+  }
+  strong {
+    font-size: 1.05rem;
+  }
+`;
+
+export const Hint = styled.p`
+  font-size: 0.78rem;
+  color: #6b7280;
+  margin: 0.25rem 0;
+`;

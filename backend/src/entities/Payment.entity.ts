@@ -47,6 +47,14 @@ export class Payment {
   @Column('timestamp', { nullable: true })
   paidAt: Date;
 
+  // 환불(계좌이체는 관리자가 송금 후 기록). 부분 환불이면 amount보다 작다.
+  // status는 success로 둔다 — "결제는 됐고 일부/전부 돌려줬다"를 그대로 표현한다.
+  @Column('int', { nullable: true })
+  refundedAmount: number | null;
+
+  @Column('timestamp', { nullable: true })
+  refundedAt: Date | null;
+
   @CreateDateColumn()
   createdAt: Date;
 }

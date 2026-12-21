@@ -1,6 +1,11 @@
 export type BillingCycle = 'monthly' | 'yearly';
 
-export type SubscriptionKind = 'paid' | 'comp';
+// paid = 토스 카드 자동결제, comp = 결제 없는 무료 프로(창립·체험·관리자 부여),
+// transfer = 계좌이체 입금을 관리자가 확인해 연 기간제 프로(자동결제 없음).
+export type SubscriptionKind = 'paid' | 'comp' | 'transfer';
+
+// 빌링키 없이 기간만 있는 구독 — 만료 시 결제 없이 종료되고 resume할 수 없다.
+export const NON_BILLING_KINDS: SubscriptionKind[] = ['comp', 'transfer'];
 
 export type SubscriptionStatus = 'active' | 'past_due' | 'canceled' | 'expired';
 

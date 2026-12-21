@@ -14,6 +14,7 @@ import { Season } from "./entities/Season.entity";
 import { Subscription } from "./entities/Subscription.entity";
 import { Team } from "./entities/Team.entity";
 import { TeamPlayer } from "./entities/TeamPlayer.entity";
+import { TransferRequest } from "./entities/TransferRequest.entity";
 import { User } from "./entities/User.entity";
 import { AddSequenceToLog1709123456789 } from "./migrations/1709123456789-AddSequenceToLog";
 import { SoftDeletePlayer1796698800000 } from "./migrations/1796698800000-SoftDeletePlayer";
@@ -47,6 +48,7 @@ export const AppDataSource = new DataSource({
         Subscription,
         Team,
         TeamPlayer,
+        TransferRequest,
         User,
     ],
     migrations: [AddSequenceToLog1709123456789, SoftDeletePlayer1796698800000],

@@ -10,3 +10,9 @@ export class BillingKeyRequestDto {
   @IsIn(['monthly', 'yearly'])
   billingCycle: BillingCycle;
 }
+
+export class TransferRequestDto {
+  @IsNotEmpty()
+  @IsIn(['monthly', 'yearly'])
+  billingCycle: BillingCycle;
+}

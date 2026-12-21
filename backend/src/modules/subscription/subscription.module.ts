@@ -11,10 +11,18 @@ import { CompReminderService } from './comp-reminder.service';
 import { CompReminderCron } from './comp-reminder.cron';
 import { User } from 'src/entities/User.entity';
 import { MailModule } from '../mail/mail.module';
+import { TransferRequest } from 'src/entities/TransferRequest.entity';
+import { TransferService } from './transfer.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Subscription, Payment, Group, User]),
+    TypeOrmModule.forFeature([
+      Subscription,
+      Payment,
+      Group,
+      User,
+      TransferRequest,
+    ]),
     MailModule,
   ],
   controllers: [SubscriptionController],
@@ -24,7 +32,8 @@ import { MailModule } from '../mail/mail.module';
     SubscriptionRenewalCron,
     CompReminderService,
     CompReminderCron,
+    TransferService,
   ],
-  exports: [SubscriptionService],
+  exports: [SubscriptionService, TransferService],
 })
 export class SubscriptionModule {}

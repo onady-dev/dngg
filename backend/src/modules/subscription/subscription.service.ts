@@ -27,6 +27,7 @@ import { addBillingPeriod, computeGraceEnd } from './subscription.util';
 import {
   ACTIVE_STATUSES,
   BillingCycle,
+  NON_BILLING_KINDS,
   SubscriptionKind,
   SubscriptionStatus,
 } from './subscription.constants';
@@ -125,11 +126,13 @@ export class SubscriptionService {
   ): Promise<{ status: 'active'; currentPeriodEnd: Date }> {
     // 그룹당 유효 유료 구독은 1개 — 중복/동시 호출 방지.
     // 무료 프로(comp) 기간 중 결제는 허용한다 — 결제 성공 트랜잭션에서 comp를 종료하고 교체.
+    // 계좌이체(transfer) 기간은 돈을 낸 기간이라 덮지 않는다 — 결제 후 유니크 인덱스에
+    // 걸려 청구만 되고 구독이 안 생기는 사고를 결제 전에 막는다.
     const activeCount = await this.subRepo.count({
       where: {
         group: { id: groupId },
         status: In(ACTIVE_STATUSES),
-        kind: 'paid',
+        kind: In(['paid', 'transfer']),
       },
     });
     if (activeCount > 0) {
@@ -306,6 +309,11 @@ export class SubscriptionService {
         '무료 프로 기간은 재활성화할 수 없습니다. 구독을 시작해 주세요.',
       );
     }
+    if (active.kind === 'transfer') {
+      throw new BadRequestException(
+        '계좌이체 이용 기간은 자동 갱신되지 않습니다. 연장하려면 입금 신청을 해 주세요.',
+      );
+    }
     await this.subRepo.update(active.id, { cancelAtPeriodEnd: false });
     return { cancelAtPeriodEnd: false };
   }
@@ -401,6 +409,58 @@ export class SubscriptionService {
     });
   }
 
+  // 관리자 "프로 끄기": 종류와 무관하게 유효 구독을 지금 종료한다.
+  // 카드(paid)도 끝내면 이후 자동 갱신 결제가 멈춘다. 돈을 돌려줘야 하면 환불은 따로 기록한다.
+  async adminEndSubscription(
+    groupId: number,
+    now: Date = new Date(),
+  ): Promise<{ ended: number }> {
+    const active = await this.subRepo.find({
+      where: { group: { id: groupId }, status: In(ACTIVE_STATUSES) },
+    });
+    if (active.length === 0) {
+      throw new NotFoundException('종료할 프로(구독)가 없습니다.');
+    }
+    for (const sub of active) {
+      await this.subRepo.update(sub.id, {
+        status: 'canceled' as SubscriptionStatus,
+        cancelAtPeriodEnd: true,
+        currentPeriodEnd: now,
+      });
+    }
+    return { ended: active.length };
+  }
+
+  // 관리자 만료일 변경(장애 보상 연장·실수 정정). 카드 구독은 다음 결제일이 바뀌므로 막는다.
+  // 리마인드를 다시 받도록 reminderSentAt을 비운다.
+  async adminSetPeriodEnd(
+    groupId: number,
+    periodEnd: Date,
+    now: Date = new Date(),
+  ): Promise<{ currentPeriodEnd: Date }> {
+    if (Number.isNaN(periodEnd.getTime()) || periodEnd <= now) {
+      throw new BadRequestException(
+        '만료일은 지금 이후여야 합니다. 바로 끝내려면 프로 끄기를 쓰세요.',
+      );
+    }
+    const active = await this.findActiveSubscription(groupId);
+    if (!active) {
+      throw new NotFoundException(
+        '유효한 프로가 없습니다. 먼저 무료 프로를 부여하세요.',
+      );
+    }
+    if (active.kind === 'paid') {
+      throw new ConflictException(
+        '카드 자동결제 구독은 만료일을 바꿀 수 없습니다(다음 결제일이 바뀝니다).',
+      );
+    }
+    await this.subRepo.update(active.id, {
+      currentPeriodEnd: periodEnd,
+      reminderSentAt: null,
+    });
+    return { currentPeriodEnd: periodEnd };
+  }
+
   // 신규 그룹 프로 체험: 유료화가 시작된 뒤에 만들어진 그룹에만 30일 comp를 준다.
   // 호출자는 그룹 생성 트랜잭션이 커밋된 뒤 부르고, 실패해도 가입을 실패시키지 않는다
   // (체험 누락은 관리자가 복구 가능, 가입 실패는 사용자가 이탈한다).
@@ -456,9 +516,9 @@ export class SubscriptionService {
     for (const sub of due) {
       try {
         // 해지 예약된 구독은 기간 만료 시 결제 없이 종료.
-        // comp(무료 프로)는 빌링키가 없으므로 해지 예약 여부와 무관하게 결제하지 않는다
+        // comp(무료 프로)·transfer(계좌이체)는 빌링키가 없으므로 해지 예약 여부와 무관하게 결제하지 않는다
         // (resume 차단이 뚫리거나 데이터가 수동 수정된 경우의 이중 방어).
-        if (sub.cancelAtPeriodEnd || sub.kind === 'comp') {
+        if (sub.cancelAtPeriodEnd || NON_BILLING_KINDS.includes(sub.kind)) {
           await this.subRepo.update(sub.id, { status: 'canceled' });
           continue;
         }

@@ -66,6 +66,15 @@ services:
       # (경기 수 무료 한도 FREE_GAME_LIMIT는 2026-12 수익구조 개편으로 제거됨)
       - FREE_WINDOW_DAYS=${FREE_WINDOW_DAYS:-30}
       - TOSS_WEBHOOK_SECRET=${TOSS_WEBHOOK_SECRET}
+      # 계좌이체 구독 — 세 값이 모두 있어야 켜진다(하나라도 비면 기존 카드 결제 화면).
+      # 계좌는 레포에 두지 않고 서버 .env에서만 관리한다. 바꿀 때 재빌드 불필요(up -d backend).
+      - TRANSFER_BANK_NAME=${TRANSFER_BANK_NAME}
+      - TRANSFER_ACCOUNT_NUMBER=${TRANSFER_ACCOUNT_NUMBER}
+      - TRANSFER_ACCOUNT_HOLDER=${TRANSFER_ACCOUNT_HOLDER}
+      # 구독 화면 "카카오톡으로 문의하기" 링크(오픈채팅). 비면 버튼을 숨긴다.
+      - SUPPORT_KAKAO_URL=${SUPPORT_KAKAO_URL}
+      # 새 입금 신청 알림 받을 운영자 메일. 비면 MAIL_REPLY_TO로 보낸다.
+      - TRANSFER_NOTIFY_EMAIL=${TRANSFER_NOTIFY_EMAIL}
       # L1 확장(t3.small) 시 20으로 올린다 — docs/runbooks/scaling.md 참고
       # 기본값 10은 부하 테스트에서 실제 병목으로 확인됐다 — 동시 25명부터 p95가
       # 1초를 넘고, 40으로 올리자 동시 50명에서 p95가 3.1초 → 37ms로 떨어졌다.

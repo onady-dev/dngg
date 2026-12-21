@@ -3,10 +3,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, LessThanOrEqual, Repository } from 'typeorm';
 import { Subscription } from 'src/entities/Subscription.entity';
 import { User } from 'src/entities/User.entity';
-import { MailService } from '../mail/mail.service';
+import { buildTransferReminderMail, MailService } from '../mail/mail.service';
 import { ACTIVE_STATUSES } from './subscription.constants';
 import { getPrice } from './subscription.config';
 import { getFreeWindowDays } from '../plan/plan.config';
+import { AppSetting } from 'src/entities/AppSetting.entity';
+import { MONETIZATION_STARTED_KEY } from '../admin/admin.constants';
 
 // 무료 프로(comp) 만료 며칠 전에 알리는지
 export const COMP_REMINDER_DAYS = 14;
@@ -30,9 +32,18 @@ export class CompReminderService {
   // 다음 날 크론이 재시도한다. 이메일이 없는 레거시 계정뿐인 그룹은 보낼 곳이 없으므로
   // 로그를 남기고 기록해 매일 반복 로그가 쌓이지 않게 한다.
   async sendDueReminders(now: Date): Promise<number> {
+    // 유료화 시작 전에는 보내지 않는다 — 관리자가 미리 부여한 기간이 있어도
+    // "끝나요·결제하세요" 메일이 시작 전에 사용자에게 가면 안 된다.
+    // reminderSentAt을 기록하지 않으므로 시작 후 조건이 맞으면 그때 나간다.
+    const started = await this.subRepo.manager
+      .getRepository(AppSetting)
+      .findOne({ where: { key: MONETIZATION_STARTED_KEY } });
+    if (!started) return 0;
+
     const due = await this.subRepo.find({
       where: {
-        kind: 'comp',
+        // 둘 다 자동결제가 없어 만료 전에 알려야 한다 — 문안만 다르다.
+        kind: In(['comp', 'transfer']),
         status: In(ACTIVE_STATUSES),
         reminderSentAt: IsNull(),
         currentPeriodEnd: LessThanOrEqual(
@@ -71,12 +82,23 @@ export class CompReminderService {
       let delivered = 0;
       for (const to of recipients) {
         try {
-          await this.mailService.sendCompReminder(
-            to,
-            sub.currentPeriodEnd,
-            prices,
-            windowDays,
-          );
+          if (sub.kind === 'transfer') {
+            await this.mailService.sendMail(
+              to,
+              buildTransferReminderMail(
+                sub.currentPeriodEnd,
+                prices,
+                windowDays,
+              ),
+            );
+          } else {
+            await this.mailService.sendCompReminder(
+              to,
+              sub.currentPeriodEnd,
+              prices,
+              windowDays,
+            );
+          }
           delivered += 1;
         } catch (error) {
           this.logger.error(

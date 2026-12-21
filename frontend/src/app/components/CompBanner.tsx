@@ -9,7 +9,7 @@ import { useAuthStore } from "@/app/stores/useAuthStore";
 import { useMounted } from "@/app/lib/useMounted";
 import { track } from "@/lib/analytics";
 
-// 무료 프로(comp) 만료 14일 전부터 띄우는 안내.
+// 무료 프로(comp)·계좌이체(transfer) 만료 14일 전부터 띄우는 안내. 둘 다 자동결제가 없다.
 // 만료 2주 전 리마인드 메일(서버 크론)과 짝이다 — 메일을 못 본 총무도 앱에서 보게 한다.
 const NOTICE_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -17,8 +17,9 @@ const DISMISS_KEY = "compBannerDismissedOn";
 
 interface Status {
   subscribed: boolean;
-  kind?: "paid" | "comp" | null;
+  kind?: "paid" | "comp" | "transfer" | null;
   currentPeriodEnd: string | null;
+  monetizationStarted?: boolean;
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -39,7 +40,13 @@ export default function CompBanner() {
   });
 
   if (!mounted || !user || dismissed || !data) return null;
-  if (!data.subscribed || data.kind !== "comp" || !data.currentPeriodEnd) {
+  // 유료화 시작 전에는 관리자가 미리 부여한 기간이 있어도 만료 안내를 띄우지 않는다.
+  if (
+    !data.monetizationStarted ||
+    !data.subscribed ||
+    (data.kind !== "comp" && data.kind !== "transfer") ||
+    !data.currentPeriodEnd
+  ) {
     return null;
   }
   const end = new Date(data.currentPeriodEnd);
@@ -54,13 +61,17 @@ export default function CompBanner() {
   return (
     <Bar role="status">
       <Text>
-        무료 프로가 {endText}에 끝나요. 이후엔 최근 기록만 볼 수 있어요.
+        {data.kind === "transfer"
+          ? `프로 이용 기간이 ${endText}에 끝나요. 미리 연장해도 남은 기간 뒤에 이어 붙어요.`
+          : `무료 프로가 ${endText}에 끝나요. 이후엔 최근 기록만 볼 수 있어요.`}
       </Text>
       <Cta
         href="/subscription"
-        onClick={() => track("comp_banner_click", { days_left: daysLeft })}
+        onClick={() =>
+          track("comp_banner_click", { days_left: daysLeft, kind: data.kind })
+        }
       >
-        구독하기
+        {data.kind === "transfer" ? "연장하기" : "구독하기"}
       </Cta>
       <Close
         type="button"

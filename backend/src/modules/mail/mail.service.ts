@@ -97,6 +97,134 @@ export function buildCompReminderMail(
   };
 }
 
+const wonText = (n: number) => `${n.toLocaleString('ko-KR')}원`;
+// KST 날짜 표기 (서버는 UTC)
+const kstDateText = (d: Date) => {
+  const kst = new Date(d.getTime() + 9 * 60 * 60 * 1000);
+  return `${kst.getUTCFullYear()}년 ${kst.getUTCMonth() + 1}월 ${kst.getUTCDate()}일`;
+};
+const cycleText = (cycle: 'monthly' | 'yearly') =>
+  cycle === 'yearly' ? '연간' : '월간';
+
+// 운영자에게: 새 입금 신청 알림. 통장 입금과 맞춰 보고 /admin에서 확인하면 된다.
+export function buildTransferRequestedNotice(params: {
+  code: string;
+  groupName: string;
+  billingCycle: 'monthly' | 'yearly';
+  amount: number;
+}): { subject: string; body: string } {
+  return {
+    subject: `[dn.gg 운영] 입금 신청 ${params.code} · ${params.groupName} · ${wonText(params.amount)}`,
+    body: [
+      '새 계좌이체 구독 신청이 들어왔습니다.',
+      '',
+      `- 신청번호(입금자명): ${params.code}`,
+      `- 그룹: ${params.groupName}`,
+      `- 플랜: ${cycleText(params.billingCycle)} ${wonText(params.amount)}`,
+      '',
+      '통장에 입금이 들어오면 관리자 화면(/admin)의 입금 대기 목록에서 [입금 확인]을 눌러 주세요.',
+    ].join('\n'),
+  };
+}
+
+// 그룹 사용자에게: 입금 확인 = 영수증. 언제 얼마를 냈고 언제까지 쓰는지 메일만 보고 알 수 있게.
+export function buildTransferConfirmedMail(params: {
+  code: string;
+  billingCycle: 'monthly' | 'yearly';
+  amount: number;
+  confirmedAt: Date;
+  periodEnd: Date;
+}): { subject: string; body: string } {
+  return {
+    subject: `[dn.gg] 입금이 확인되어 프로가 적용됐어요 (${params.code})`,
+    body: [
+      '안녕하세요, dn.gg입니다.',
+      '보내주신 입금을 확인했고, 팀에 프로가 적용됐습니다.',
+      '',
+      '■ 이용 내역',
+      `- 신청번호: ${params.code}`,
+      `- 플랜: ${cycleText(params.billingCycle)}`,
+      `- 금액: ${wonText(params.amount)}`,
+      `- 확인일: ${kstDateText(params.confirmedAt)}`,
+      `- 이용 기간: ${kstDateText(params.periodEnd)}까지`,
+      '',
+      '자동 결제는 되지 않습니다. 기간이 끝나기 2주 전에 연장 안내를 보내드릴게요.',
+      '입금일로부터 7일 안에는 전액 환불, 이후에는 남은 기간만큼 환불해 드립니다.',
+      '',
+      '궁금한 점은 이 메일에 답장하거나 구독 화면의 카카오톡 문의로 보내주세요.',
+    ].join('\n'),
+  };
+}
+
+// 그룹 사용자에게: 입금 신청 반려. 왜 안 됐는지와 다음에 할 일을 알린다.
+export function buildTransferRejectedMail(params: {
+  code: string;
+  reason: string | null;
+}): { subject: string; body: string } {
+  return {
+    subject: `[dn.gg] 입금 신청 ${params.code}이 취소됐어요`,
+    body: [
+      '안녕하세요, dn.gg입니다.',
+      `입금 신청 ${params.code}을 처리하지 못해 취소했습니다.`,
+      params.reason ? `- 사유: ${params.reason}` : '',
+      '',
+      '이미 입금하셨다면 이 메일에 답장하거나 구독 화면의 카카오톡 문의로 알려 주세요. 바로 확인해 드리겠습니다.',
+      '다시 신청하려면 앱의 [설정 → 구독 관리]에서 신청해 주세요.',
+    ]
+      .filter((line, i, arr) => !(line === '' && arr[i - 1] === ''))
+      .join('\n'),
+  };
+}
+
+// 그룹 사용자에게: 환불 처리 안내 (송금은 운영자가 이미 했다는 전제).
+export function buildTransferRefundedMail(params: {
+  code: string;
+  refundAmount: number;
+  proEnd: Date | null;
+}): { subject: string; body: string } {
+  return {
+    subject: `[dn.gg] ${wonText(params.refundAmount)} 환불을 처리했어요 (${params.code})`,
+    body: [
+      '안녕하세요, dn.gg입니다.',
+      `신청번호 ${params.code}에 대해 ${wonText(params.refundAmount)}을 입금하신 계좌로 돌려드렸습니다.`,
+      '은행에 따라 입금 내역에 표시되기까지 시간이 조금 걸릴 수 있어요.',
+      '',
+      params.proEnd
+        ? `- 프로 이용 기간: ${kstDateText(params.proEnd)}까지`
+        : '- 프로 이용은 종료됐고, 경기 기록은 계속 무료로 쓰실 수 있습니다.',
+      '',
+      '그동안 이용해 주셔서 감사합니다. 궁금한 점은 이 메일에 답장해 주세요.',
+    ].join('\n'),
+  };
+}
+
+// 계좌이체 이용 기간 만료 2주 전. 자동 결제가 없으니 연장 방법을 분명히 알린다.
+export function buildTransferReminderMail(
+  periodEnd: Date,
+  prices: { monthly: number; yearly: number },
+  windowDays: number,
+): { subject: string; body: string } {
+  const kst = new Date(periodEnd.getTime() + 9 * 60 * 60 * 1000);
+  const endText = `${kst.getUTCMonth() + 1}월 ${kst.getUTCDate()}일`;
+  return {
+    subject: `[dn.gg] 프로 이용 기간이 ${endText}에 끝나요`,
+    body: [
+      '안녕하세요, dn.gg입니다.',
+      `팀의 프로 이용 기간이 ${endText}에 끝납니다. 계좌이체는 자동 결제가 되지 않습니다.`,
+      '',
+      '■ 연장하시려면',
+      `- 앱의 [설정 → 구독 관리]에서 입금 신청 후 안내된 계좌로 입금해 주세요.`,
+      `- 연간 ${wonText(prices.yearly)} 또는 월 ${wonText(prices.monthly)}`,
+      '- 지금 연장해도 남은 기간 뒤에 이어 붙으니 손해가 없습니다.',
+      '',
+      '■ 연장하지 않으면',
+      `- 경기 기록은 계속 무료이고, 통계는 최근 ${windowDays}일만 볼 수 있습니다.`,
+      '',
+      '궁금한 점은 이 메일에 답장해 주세요.',
+    ].join('\n'),
+  };
+}
+
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
@@ -148,6 +276,14 @@ export class MailService {
   ): Promise<void> {
     const { subject, body } = buildInquiryAnswerMail(type, content, answer);
     await this.send(to, subject, body);
+  }
+
+  // 위 build* 함수로 만든 메일을 그대로 보낸다.
+  async sendMail(
+    to: string,
+    mail: { subject: string; body: string },
+  ): Promise<void> {
+    await this.send(to, mail.subject, mail.body);
   }
 
   async sendCompReminder(

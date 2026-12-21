@@ -32,6 +32,9 @@ describe('AdminService — 유료화 시작', () => {
       dataSource as any,
       {} as any, // jwtService
       subscriptionService as any,
+      {} as any, // userRepo
+      {} as any, // transferRepo
+      {} as any, // transferService
     );
     return { service, settingRepo, manager, dataSource, subscriptionService };
   };
@@ -137,6 +140,9 @@ describe('AdminService — 현황/그룹 전환', () => {
       dataSource as any,
       {} as any,
       {} as any, // subscriptionService
+      {} as any, // userRepo
+      {} as any, // transferRepo
+      {} as any, // transferService
     );
 
     const rows = await service.getGroups();
@@ -203,6 +209,9 @@ describe('AdminService — 현황/그룹 전환', () => {
       {} as any,
       {} as any,
       {} as any, // subscriptionService
+      {} as any, // userRepo
+      {} as any, // transferRepo
+      {} as any, // transferService
     );
 
     const result = await service.getSubscriptionOverview();
@@ -233,6 +242,9 @@ describe('AdminService — 현황/그룹 전환', () => {
       {} as any,
       jwtService as any,
       {} as any, // subscriptionService
+      {} as any, // userRepo
+      {} as any, // transferRepo
+      {} as any, // transferService
     );
 
     const result = await service.switchGroup(
@@ -259,6 +271,9 @@ describe('AdminService — 현황/그룹 전환', () => {
       {} as any,
       {} as any,
       {} as any, // subscriptionService
+      {} as any, // userRepo
+      {} as any, // transferRepo
+      {} as any, // transferService
     );
     await expect(
       service.switchGroup({ userId: 1, email: 'a@b.c' }, 99),

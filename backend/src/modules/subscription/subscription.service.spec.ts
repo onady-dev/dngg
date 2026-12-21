@@ -1,4 +1,5 @@
 import { ConflictException, HttpException, HttpStatus } from '@nestjs/common';
+import { In } from 'typeorm';
 import { SubscriptionService } from './subscription.service';
 
 const GROUP_ID = 1;
@@ -60,7 +61,7 @@ const makeService = (opts: {
     subRepo as any,
     payRepo as any,
     groupRepo as any,
-    toss as any,
+    toss,
     opts.dataSource ?? makeDataSource(),
   );
   return { service, subRepo, payRepo, groupRepo, toss };
@@ -199,14 +200,14 @@ describe('SubscriptionService.subscribe', () => {
 });
 
 describe('SubscriptionService.subscribe — 무료 프로(comp) 교체', () => {
-  test('유효 유료 구독만 중복으로 본다 (comp는 결제를 막지 않는다)', async () => {
+  test('카드·계좌이체 구독만 중복으로 본다 (comp는 결제를 막지 않는다)', async () => {
     const { service, subRepo } = makeService({});
     await service.subscribe(GROUP_ID, USER_ID, {
       authKey: 'a',
       billingCycle: 'monthly',
     });
     expect(subRepo.count).toHaveBeenCalledWith({
-      where: expect.objectContaining({ kind: 'paid' }),
+      where: expect.objectContaining({ kind: In(['paid', 'transfer']) }),
     });
   });
 

@@ -16,6 +16,9 @@ import { useMounted } from "@/app/lib/useMounted";
 import * as S from "./styles";
 import { inquiryAnswerErrorMessage } from "./inquiryError";
 import { CardFallback } from "./CardFallback";
+import { TransferCard } from "./TransferCard";
+import { RevenueCard } from "./RevenueCard";
+import { GroupBillingPanel } from "./GroupBillingPanel";
 
 interface Monetization {
   started: boolean;
@@ -27,7 +30,7 @@ interface AdminGroupRow {
   name: string;
   gameCount: number;
   subscriptionStatus: string;
-  // 'paid' | 'comp'(무료 프로). 구버전 백엔드 응답에는 없다.
+  // 'paid' | 'comp'(무료 프로) | 'transfer'(계좌이체). 구버전 백엔드 응답에는 없다.
   subscriptionKind?: string | null;
   subscriptionPeriodEnd?: string | null;
   // 관리자가 부여한 무료 프로의 사유
@@ -293,6 +296,18 @@ const AdminPage = () => {
     });
   };
 
+  // 그룹 결제 상세 패널 — 한 번에 한 그룹만 펼친다
+  const [billingGroupId, setBillingGroupId] = useState<number | null>(null);
+  const openGroupBilling = (groupId: number) => {
+    setBillingGroupId(groupId);
+    // 매출 카드의 "곧 끝나는 프로"에서 누르면 그룹 표의 해당 행으로 이동
+    requestAnimationFrame(() =>
+      document
+        .getElementById(`admin-group-${groupId}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+    );
+  };
+
   const handleRevokeComp = (group: AdminGroupRow) => {
     if (
       window.confirm(
@@ -327,7 +342,7 @@ const AdminPage = () => {
 
   const handleStart = () => {
     const confirmed = window.confirm(
-      "유료화 서비스를 시작합니다.\n\n- 구독이 없는 기존 그룹 전원에게 90일 무료 프로가 부여됩니다.\n- 이후 무료 그룹은 기록은 무제한이고, 통계는 최근 30일·기본 기능만 보입니다.\n- 이후 가입하는 그룹은 30일 프로 체험을 받습니다.\n- 이 작업은 되돌릴 수 없습니다.\n\n계속할까요?",
+      "유료화 서비스를 시작합니다.\n\n- 구독이 없는 기존 그룹 전원에게 90일 무료 프로가 부여됩니다.\n- 이후 무료 그룹은 기록은 무제한이고, 통계는 최근 30일·기본 기능만 보입니다.\n- 이후 가입하는 그룹은 30일 프로 체험을 받습니다.\n- 사용자에게 구독 화면(설정 → 구독 관리)·계좌이체 입금 신청·만료 안내 배너와 메일이 열립니다.\n- 이 작업은 되돌릴 수 없습니다.\n\n계속할까요?",
     );
     if (confirmed) {
       startMutation.mutate();
@@ -360,6 +375,12 @@ const AdminPage = () => {
     <S.Container>
       <S.Title>관리자</S.Title>
 
+      <RevenueCard onOpenGroup={openGroupBilling} />
+
+      <TransferCard
+        groups={(groups ?? []).map((g) => ({ id: g.id, name: g.name }))}
+      />
+
       <S.Card>
         <S.CardTitle>유료화 서비스</S.CardTitle>
         {/* 조회 실패를 "아직 시작 전"으로 표시하면 되돌릴 수 없는 시작 버튼이
@@ -379,9 +400,10 @@ const AdminPage = () => {
         ) : (
           <>
             <S.StatusLine>
-              아직 시작 전입니다. 시작하면 각 그룹의 기존 게임 수가 무료
-              한도에 포함되고, 초과 그룹은 구독해야 새 경기를 만들 수
-              있습니다.
+              아직 시작 전입니다 — 사용자에게는 결제·구독 화면이 전혀 보이지
+              않습니다. 시작하면 기존 그룹 전원에게 90일 무료 프로가 부여되고,
+              구독 화면·계좌이체 입금 신청·만료 안내가 열립니다. 그 전에
+              서버 .env에 계좌(TRANSFER_*)를 넣어 두세요.
             </S.StatusLine>
             <S.DangerButton
               onClick={handleStart}
@@ -415,7 +437,8 @@ const AdminPage = () => {
             </thead>
             <tbody>
               {(groups ?? []).map((group) => (
-                <tr key={group.id}>
+                <React.Fragment key={group.id}>
+                <tr id={`admin-group-${group.id}`}>
                   <td>{group.name}</td>
                   <td>{group.gameCount}</td>
                   <td>
@@ -429,6 +452,10 @@ const AdminPage = () => {
                         무료 프로 {compEndText(group.subscriptionPeriodEnd)}
                         {group.compNote ? ` · ${group.compNote}` : ""}
                       </S.Badge>
+                    ) : group.subscriptionKind === "transfer" ? (
+                      <S.Badge $tone="ok">
+                        계좌이체 {compEndText(group.subscriptionPeriodEnd)}
+                      </S.Badge>
                     ) : group.subscriptionStatus === "active" ? (
                       <S.Badge $tone="ok">active</S.Badge>
                     ) : (
@@ -438,10 +465,21 @@ const AdminPage = () => {
                     )}
                   </td>
                   <td>
+                    <S.SmallButton
+                      onClick={() =>
+                        setBillingGroupId((current) =>
+                          current === group.id ? null : group.id,
+                        )
+                      }
+                    >
+                      {billingGroupId === group.id ? "닫기" : "결제 관리"}
+                    </S.SmallButton>{" "}
                     <S.SmallButton onClick={() => handleSwitch(group.id)}>
                       이 그룹으로 전환
                     </S.SmallButton>{" "}
-                    {group.subscriptionKind !== "paid" && (
+                    {/* 돈을 낸 기간(카드·계좌이체)은 무료 프로로 덮지 않는다 — 서버도 409로 막는다 */}
+                    {group.subscriptionKind !== "paid" &&
+                      group.subscriptionKind !== "transfer" && (
                       <>
                         <select
                           aria-label={`${group.name} 무료 프로 기간`}
@@ -480,6 +518,14 @@ const AdminPage = () => {
                     )}
                   </td>
                 </tr>
+                {billingGroupId === group.id && (
+                  <tr>
+                    <td colSpan={4}>
+                      <GroupBillingPanel groupId={group.id} />
+                    </td>
+                  </tr>
+                )}
+                </React.Fragment>
               ))}
             </tbody>
           </S.Table>

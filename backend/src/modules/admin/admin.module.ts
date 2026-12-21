@@ -5,6 +5,8 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AppSetting } from 'src/entities/AppSetting.entity';
 import { Group } from 'src/entities/Group.entity';
 import { Subscription } from 'src/entities/Subscription.entity';
+import { User } from 'src/entities/User.entity';
+import { TransferRequest } from 'src/entities/TransferRequest.entity';
 import { Payment } from 'src/entities/Payment.entity';
 import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
@@ -21,7 +23,14 @@ import { SubscriptionModule } from '../subscription/subscription.module';
         signOptions: { expiresIn: '1d' },
       }),
     }),
-    TypeOrmModule.forFeature([AppSetting, Group, Subscription, Payment]),
+    TypeOrmModule.forFeature([
+      AppSetting,
+      Group,
+      Subscription,
+      Payment,
+      User,
+      TransferRequest,
+    ]),
     SubscriptionModule,
   ],
   controllers: [AdminController],
