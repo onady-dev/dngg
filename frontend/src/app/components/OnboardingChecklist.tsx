@@ -72,17 +72,6 @@ const StepBadge = styled.span<{ done: boolean }>`
   background-color: ${(props) => (props.done ? "#16a34a" : "#9ca3af")};
 `;
 
-const GuideLink = styled.a`
-  display: inline-block;
-  margin-top: 0.875rem;
-  font-size: 0.8125rem;
-  color: var(--primary-color);
-  font-weight: 600;
-
-  &:hover {
-    text-decoration: underline;
-  }
-`;
 
 interface OnboardingChecklistProps {
   hasGames: boolean;
@@ -133,7 +122,6 @@ export default function OnboardingChecklist({ hasGames }: OnboardingChecklistPro
           </StepItem>
         ))}
       </StepList>
-      <GuideLink href="/manual/index.html">📖 자세한 사용 가이드 보기</GuideLink>
     </Card>
   );
 }
