@@ -31,7 +31,11 @@ export class ChatController {
   // 플로팅 버튼 배지용 — 안 읽은 운영자 답변 수
   @Get('unread')
   async getUnread(@Request() req) {
-    return { unread: await this.chatService.unreadForUser(req.user.groupId) };
+    return {
+      unread: await this.chatService.unreadForUser({
+        groupId: req.user.groupId,
+      }),
+    };
   }
 
   @Post('messages')
@@ -45,6 +49,6 @@ export class ChatController {
 
   @Post('read')
   markRead(@Request() req) {
-    return this.chatService.markReadByUser(req.user.groupId);
+    return this.chatService.markReadByUser({ groupId: req.user.groupId });
   }
 }

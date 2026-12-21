@@ -7,11 +7,12 @@ import { MailModule } from '../mail/mail.module';
 import { AdminGuard } from '../admin/admin.guard';
 import { ChatController } from './chat.controller';
 import { ChatAdminController } from './chat-admin.controller';
+import { ChatGuestController } from './chat-guest.controller';
 import { ChatService } from './chat.service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([ChatMessage, Group, User]), MailModule],
-  controllers: [ChatController, ChatAdminController],
+  controllers: [ChatController, ChatGuestController, ChatAdminController],
   providers: [ChatService, AdminGuard],
 })
 export class ChatModule {}

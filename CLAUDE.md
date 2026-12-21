@@ -126,7 +126,7 @@ dngg.one ──DNS(Namecheap)──→ EIP 3.34.242.163 ──→ EC2 t2.micro (
 - **인증 상태**는 이원화되어 있다: Zustand persist 스토어(`src/app/stores/useAuthStore.ts`)와 axios 인터셉터가 읽는 raw `localStorage.token`. 로그인/로그아웃 플로우를 수정할 때 둘을 동기화 상태로 유지할 것.
 - 그룹 선택은 `src/app/stores/groupStore.ts`에 있고, 서버 데이터는 TanStack Query로 관리한다.
 - styled-components에 SSR registry(`src/app/registry.tsx`) 사용; 스타일 파일은 같은 위치의 `styles/*.ts` 모듈에 있다. hydration에 민감한 컴포넌트는 `useMounted` 훅을 사용한다.
-- **채팅 문의**: 로그인 사용자에게 우측 하단 플로팅 버튼(`components/ChatWidget.tsx`)으로 운영자와 채팅한다. 대화방은 그룹당 하나(`ChatMessage`, 토큰의 groupId)이며 실시간 소켓 없이 폴링(열림 4초·닫힘 60초 배지)한다. `/record`·`/admin`에서는 숨기고 관리자 계정에는 표시하지 않는다 — 관리자는 `/admin`의 채팅 문의 카드에서 답한다. 새 문의는 운영자 메일(`TRANSFER_NOTIFY_EMAIL`→`MAIL_REPLY_TO`)로 10분 단위로 묶어 알리고, 사용자가 5분 넘게 조용할 때 단 답장은 그룹 이메일로도 보낸다. 다른 화면에서 열 때는 `src/lib/chatBus.ts`의 `openChat()`; 예전 `/inquiry` 페이지는 채팅을 여는 리다이렉트다(이전 문의 내역은 관리자 화면에 남음).
+- **채팅 문의**: 우측 하단 플로팅 버튼(`components/ChatWidget.tsx`)으로 운영자와 채팅한다. 로그인 사용자의 대화방은 그룹당 하나(`ChatMessage.group`, 토큰의 groupId)이고, 로그인 전 방문자는 이메일+첫 메시지로 대화를 만든다 — 서버가 준 비밀 토큰은 브라우저 localStorage에만 두고 DB에는 SHA-256(`guestKey`)만 저장하며, 토큰이 접근 로그에 남지 않게 `/chat/guest/*`는 전부 POST 본문으로 받는다(IP를 믿을 수 없어 새 방문자 대화 시간당 30개·방문자 메시지 10분 100개의 사이트 전체 상한). 대화는 실시간 소켓 없이 폴링(열림 4초·닫힘 60초 배지)한다. `/record`·`/admin`에서는 숨기고 관리자 계정에는 표시하지 않는다 — 관리자는 `/admin`의 채팅 문의 카드에서 답한다. 새 문의는 운영자 메일(`TRANSFER_NOTIFY_EMAIL`→`MAIL_REPLY_TO`)로 10분 단위로 묶어 알리고, 사용자가 5분 넘게 조용할 때 단 답장은 그룹 이메일로도 보낸다. 다른 화면에서 열 때는 `src/lib/chatBus.ts`의 `openChat()`; 예전 `/inquiry` 페이지는 채팅을 여는 리다이렉트다(이전 문의 내역은 관리자 화면에 남음).
 - 토스트는 `src/lib/toastBus.ts`를 거친다 (`showGlobalToast`는 즉시 표시, `setPendingToast`는 페이지 이동 후에도 유지).
 
 ## 배포 — CI/CD 자동 배포 (⚠️ main 푸시 = 운영 배포)

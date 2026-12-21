@@ -166,14 +166,18 @@ const clip = (text: string, max = 500) =>
   text.length > max ? `${text.slice(0, max)}…` : text;
 
 // 운영자에게: 새 채팅 문의. 메일만 보고도 내용을 알 수 있게 본문을 싣는다.
+// from: 그룹 이름, 또는 로그인 전 방문자의 이메일
 export function buildChatNotice(params: {
-  groupName: string;
+  from: string;
+  guest?: boolean;
   body: string;
 }): { subject: string; body: string } {
   return {
-    subject: `[dn.gg 운영] 채팅 문의 · ${params.groupName}`,
+    subject: `[dn.gg 운영] 채팅 문의 · ${params.guest ? '비회원 ' : ''}${params.from}`,
     body: [
-      `${params.groupName}에서 채팅 문의가 왔습니다.`,
+      params.guest
+        ? `로그인 전 방문자(${params.from})의 채팅 문의가 왔습니다.`
+        : `${params.from}에서 채팅 문의가 왔습니다.`,
       '',
       clip(params.body),
       '',
@@ -184,7 +188,10 @@ export function buildChatNotice(params: {
 }
 
 // 사용자에게: 채팅 답변 도착 (채팅창을 떠난 뒤 답장했을 때만).
-export function buildChatReplyMail(reply: string): {
+export function buildChatReplyMail(
+  reply: string,
+  opts: { guest?: boolean } = {},
+): {
   subject: string;
   body: string;
 } {
@@ -196,7 +203,9 @@ export function buildChatReplyMail(reply: string): {
       '',
       clip(reply, 1000),
       '',
-      '이어서 대화하려면 dn.gg에 로그인한 뒤 화면 오른쪽 아래 채팅 버튼을 눌러 주세요.',
+      opts.guest
+        ? '이 메일에 바로 답장하시거나, 문의하셨던 브라우저에서 dn.gg 오른쪽 아래 채팅 버튼을 누르면 이어서 대화할 수 있어요.'
+        : '이어서 대화하려면 dn.gg에 로그인한 뒤 화면 오른쪽 아래 채팅 버튼을 눌러 주세요.',
     ].join('\n'),
   };
 }
