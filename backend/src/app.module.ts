@@ -16,6 +16,7 @@ import { TeamModule } from './modules/team/team.module';
 import { SubscriptionModule } from './modules/subscription/subscription.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { InquiryModule } from './modules/inquiry/inquiry.module';
+import { ChatModule } from './modules/chat/chat.module';
 import { HealthModule } from './modules/health/health.module';
 import { SeasonModule } from './modules/season/season.module';
 import { formatLogLine } from './common/log-format';
@@ -55,6 +56,7 @@ const { combine, timestamp, printf, colorize } = winston.format;
     SubscriptionModule,
     AdminModule,
     InquiryModule,
+    ChatModule,
     HealthModule,
     SeasonModule,
   ],

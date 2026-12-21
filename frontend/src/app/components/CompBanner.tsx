@@ -97,6 +97,12 @@ const Bar = styled.div`
   align-items: center;
   gap: 10px;
   width: min(560px, calc(100% - 24px));
+  /* 모바일에서는 오른쪽 아래 채팅 버튼(56px) 자리를 비워 둔다 */
+  @media (max-width: 640px) {
+    left: 12px;
+    transform: none;
+    width: calc(100% - 96px);
+  }
   padding: 10px 12px 10px 16px;
   border-radius: 14px;
   background: #0f172a;

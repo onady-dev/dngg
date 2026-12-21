@@ -19,6 +19,7 @@ import { CardFallback } from "./CardFallback";
 import { TransferCard } from "./TransferCard";
 import { RevenueCard } from "./RevenueCard";
 import { GroupBillingPanel } from "./GroupBillingPanel";
+import { ChatCard } from "./ChatCard";
 
 interface Monetization {
   started: boolean;
@@ -375,6 +376,8 @@ const AdminPage = () => {
     <S.Container>
       <S.Title>관리자</S.Title>
 
+      <ChatCard />
+
       <RevenueCard onOpenGroup={openGroupBilling} />
 
       <TransferCard
@@ -586,7 +589,8 @@ const AdminPage = () => {
       </S.Card>
 
       <S.Card>
-        <S.CardTitle>문의·피드백</S.CardTitle>
+        {/* 신규 문의는 채팅으로 받는다 — 이 카드는 이전 문의 내역 */}
+        <S.CardTitle>이전 문의·피드백</S.CardTitle>
         {inquiryQuery.isPending || inquiryQuery.isError ? (
           <CardFallback
             isPending={inquiryQuery.isPending}

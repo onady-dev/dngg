@@ -1,6 +1,7 @@
 import { DataSource } from "typeorm";
 import { config } from 'dotenv';
 import { AppSetting } from "./entities/AppSetting.entity";
+import { ChatMessage } from "./entities/ChatMessage.entity";
 import { EmailVerification } from "./entities/EmailVerification.entity";
 import { Game } from "./entities/Game.entity";
 import { Group } from "./entities/Group.entity";
@@ -35,6 +36,7 @@ export const AppDataSource = new DataSource({
     // data-source.spec.ts가 디렉토리와 이 목록이 어긋나면 실패시킨다.
     entities: [
         AppSetting,
+        ChatMessage,
         EmailVerification,
         Game,
         Group,

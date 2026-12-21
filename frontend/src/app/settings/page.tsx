@@ -14,6 +14,7 @@ import { useToast } from "../components/ui/Toast";
 import { useConfirm } from "../components/ui/ConfirmDialog";
 import { useMounted } from "@/app/lib/useMounted";
 import { api } from "@/lib/axios";
+import { openChat } from "@/lib/chatBus";
 
 const AccountContainer = styled.div`
   max-width: 480px;
@@ -97,20 +98,6 @@ const DeleteGroupButton = styled.button`
   }
 `;
 
-const ManualLink = styled.a`
-  flex: 1;
-  padding: 0.625rem;
-  border-radius: 0.375rem;
-  background: var(--primary-color);
-  color: white;
-  font-weight: 600;
-  font-size: 0.9375rem;
-  text-align: center;
-
-  &:hover {
-    background: var(--hover-color);
-  }
-`;
 
 const SubscriptionButton = styled.button`
   width: 100%;
@@ -273,16 +260,18 @@ const SettingsPage = () => {
           >
             로그아웃
           </LogoutButton>
-          <ManualLink href="/manual/index.html">사용 가이드 보기</ManualLink>
         </ButtonRow>
         {subStatus?.monetizationStarted && (
           <SubscriptionButton onClick={() => router.push("/subscription")}>
             구독 관리
           </SubscriptionButton>
         )}
-        <SubscriptionButton onClick={() => router.push("/inquiry")}>
-          문의·피드백
-        </SubscriptionButton>
+        {/* 문의는 우측 하단 채팅으로 통합됐다. 관리자는 /admin 답장함을 쓴다 */}
+        {user?.role !== "admin" && (
+          <SubscriptionButton onClick={() => openChat()}>
+            채팅으로 문의하기
+          </SubscriptionButton>
+        )}
         {user?.role === "admin" && (
           <SubscriptionButton onClick={() => router.push("/admin")}>
             관리자 페이지

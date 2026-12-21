@@ -4,6 +4,7 @@ import { Inter } from "next/font/google";
 import StyledComponentsRegistry from "./registry";
 import Header from "./components/Header";
 import CompBanner from "./components/CompBanner";
+import ChatWidget from "./components/ChatWidget";
 import GlobalStyles from "./styles/GlobalStyles";
 import InstallPrompt from "./components/InstallPrompt";
 import { ToastProvider } from "./components/ui/Toast";
@@ -103,6 +104,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 </main>
                 <InstallPrompt />
                 <CompBanner />
+                <ChatWidget />
               </ConfirmProvider>
             </ToastProvider>
           </StyledComponentsRegistry>

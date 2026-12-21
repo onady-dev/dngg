@@ -61,7 +61,7 @@ export function buildInquiryAnswerMail(
       '■ 답변',
       answer,
       '',
-      '추가로 궁금한 점이 있으면 앱의 [설정 → 문의·피드백]으로 다시 보내주세요.',
+      '추가로 궁금한 점이 있으면 앱 오른쪽 아래 채팅으로 물어봐 주세요.',
     ].join('\n'),
   };
 }
@@ -92,7 +92,7 @@ export function buildCompReminderMail(
       `- 연간 ${won(prices.yearly)} (월 ${won(yearlyPerMonth)} 꼴) 또는 월 ${won(prices.monthly)}`,
       '- 앱의 [설정 → 구독 관리]에서 바로 구독할 수 있습니다.',
       '',
-      '궁금한 점은 이 메일에 답장하거나 앱의 [설정 → 문의·피드백]으로 보내주세요.',
+      '궁금한 점은 이 메일에 답장하거나 앱 오른쪽 아래 채팅으로 물어봐 주세요.',
     ].join('\n'),
   };
 }
@@ -151,7 +151,52 @@ export function buildTransferConfirmedMail(params: {
       '자동 결제는 되지 않습니다. 기간이 끝나기 2주 전에 연장 안내를 보내드릴게요.',
       '입금일로부터 7일 안에는 전액 환불, 이후에는 남은 기간만큼 환불해 드립니다.',
       '',
-      '궁금한 점은 이 메일에 답장하거나 구독 화면의 카카오톡 문의로 보내주세요.',
+      '궁금한 점은 이 메일에 답장하거나 앱 오른쪽 아래 채팅으로 물어봐 주세요.',
+    ].join('\n'),
+  };
+}
+
+// 운영자 알림(입금 신청·채팅 문의)을 받을 메일. 전용 값이 없으면 회신 주소로.
+export function getOperatorNotifyEmail(): string | null {
+  const read = (key: string) => (process.env[key] ?? '').trim();
+  return read('TRANSFER_NOTIFY_EMAIL') || read('MAIL_REPLY_TO') || null;
+}
+
+const clip = (text: string, max = 500) =>
+  text.length > max ? `${text.slice(0, max)}…` : text;
+
+// 운영자에게: 새 채팅 문의. 메일만 보고도 내용을 알 수 있게 본문을 싣는다.
+export function buildChatNotice(params: {
+  groupName: string;
+  body: string;
+}): { subject: string; body: string } {
+  return {
+    subject: `[dn.gg 운영] 채팅 문의 · ${params.groupName}`,
+    body: [
+      `${params.groupName}에서 채팅 문의가 왔습니다.`,
+      '',
+      clip(params.body),
+      '',
+      '답장: https://dngg.one/admin (채팅 문의 카드)',
+      '같은 대화의 다음 메시지는 10분 동안 따로 알리지 않습니다.',
+    ].join('\n'),
+  };
+}
+
+// 사용자에게: 채팅 답변 도착 (채팅창을 떠난 뒤 답장했을 때만).
+export function buildChatReplyMail(reply: string): {
+  subject: string;
+  body: string;
+} {
+  return {
+    subject: '[dn.gg] 문의하신 내용에 답변이 도착했어요',
+    body: [
+      '안녕하세요, dn.gg입니다.',
+      '채팅으로 문의하신 내용에 답변드렸어요.',
+      '',
+      clip(reply, 1000),
+      '',
+      '이어서 대화하려면 dn.gg에 로그인한 뒤 화면 오른쪽 아래 채팅 버튼을 눌러 주세요.',
     ].join('\n'),
   };
 }
@@ -168,7 +213,7 @@ export function buildTransferRejectedMail(params: {
       `입금 신청 ${params.code}을 처리하지 못해 취소했습니다.`,
       params.reason ? `- 사유: ${params.reason}` : '',
       '',
-      '이미 입금하셨다면 이 메일에 답장하거나 구독 화면의 카카오톡 문의로 알려 주세요. 바로 확인해 드리겠습니다.',
+      '이미 입금하셨다면 이 메일에 답장하거나 앱 오른쪽 아래 채팅으로 알려 주세요. 바로 확인해 드리겠습니다.',
       '다시 신청하려면 앱의 [설정 → 구독 관리]에서 신청해 주세요.',
     ]
       .filter((line, i, arr) => !(line === '' && arr[i - 1] === ''))

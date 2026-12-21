@@ -7,6 +7,7 @@ import { loadTossPayments } from "@tosspayments/tosspayments-sdk";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/axios";
 import { showGlobalToast } from "@/lib/toastBus";
+import { openChat } from "@/lib/chatBus";
 import * as S from "./styles";
 
 type BillingCycle = "monthly" | "yearly";
@@ -233,7 +234,12 @@ function SubscriptionContent() {
     <S.KakaoButton href={supportUrl} target="_blank" rel="noopener noreferrer">
       카카오톡으로 문의하기
     </S.KakaoButton>
-  ) : null;
+  ) : (
+    // 오픈채팅 링크가 없으면 앱 안 채팅으로 받는다
+    <S.ChatButton type="button" onClick={() => openChat()}>
+      채팅으로 문의하기
+    </S.ChatButton>
+  );
 
   // 결제 전에 불안한 지점(언제 적용되나·환불되나·자동으로 빠져나가나)을 버튼 바로 아래에서 답한다.
   const trustList = (

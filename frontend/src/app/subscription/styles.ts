@@ -234,6 +234,21 @@ export const KakaoButton = styled.a`
   text-decoration: none;
 `;
 
+// 앱 안 채팅 문의 (오픈채팅 링크가 없을 때)
+export const ChatButton = styled.button`
+  display: block;
+  width: 100%;
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 0.5rem;
+  background: white;
+  color: #111827;
+  font-weight: 700;
+  font-size: 0.9375rem;
+  cursor: pointer;
+`;
+
 export const TextButton = styled.button`
   display: block;
   margin: 0.75rem auto 0;

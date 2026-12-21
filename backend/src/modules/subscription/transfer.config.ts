@@ -1,3 +1,5 @@
+import { getOperatorNotifyEmail } from '../mail/mail.service';
+
 // 계좌이체 구독 설정. 계좌 정보는 서버 .env에서만 읽는다(레포에 남기지 않는다).
 // 프론트는 /subscription/transfer 응답으로 받으므로 계좌를 바꿔도 재빌드가 필요 없다.
 
@@ -23,10 +25,8 @@ export function getSupportUrl(): string | null {
   return read('SUPPORT_KAKAO_URL') || null;
 }
 
-// 새 입금 신청 알림을 받을 운영자 메일. 전용 값이 없으면 회신 주소(MAIL_REPLY_TO)로.
-export function getTransferNotifyEmail(): string | null {
-  return read('TRANSFER_NOTIFY_EMAIL') || read('MAIL_REPLY_TO') || null;
-}
+// 새 입금 신청 알림을 받을 운영자 메일 — 채팅 문의 알림과 같은 주소를 쓴다.
+export const getTransferNotifyEmail = getOperatorNotifyEmail;
 
 // 입금자명 겸 신청번호. 통장 입금 내역과 신청을 맞추는 유일한 키다.
 export function transferCode(id: number): string {
